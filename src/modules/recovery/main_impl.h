@@ -15,28 +15,28 @@
 
 static void secp256k1_ecdsa_recoverable_signature_load(const secp256k1_context* ctx, secp256k1_scalar* r, secp256k1_scalar* s, int* recid, const secp256k1_ecdsa_recoverable_signature* sig) {
     (void)ctx;
-    if (sizeof(secp256k1_scalar) == 32) {
-        /* When the secp256k1_scalar type is exactly 32 byte, use its
+    if (sizeof(secp256k1_scalar) == SECP256K1_SCALAR_BYTES) {
+        /* When the secp256k1_scalar type is exactly as large as a serialized scalar, use its
          * representation inside secp256k1_ecdsa_signature, as conversion is very fast.
          * Note that secp256k1_ecdsa_signature_save must use the same representation. */
-        memcpy(r, &sig->data[0], 32);
-        memcpy(s, &sig->data[32], 32);
+        memcpy(r, &sig->data[0], SECP256K1_SCALAR_BYTES);
+        memcpy(s, &sig->data[SECP256K1_SCALAR_BYTES], SECP256K1_SCALAR_BYTES);
     } else {
         secp256k1_scalar_set_b32(r, &sig->data[0], NULL);
-        secp256k1_scalar_set_b32(s, &sig->data[32], NULL);
+        secp256k1_scalar_set_b32(s, &sig->data[SECP256K1_SCALAR_BYTES], NULL);
     }
-    *recid = sig->data[64];
+    *recid = sig->data[2 * SECP256K1_SCALAR_BYTES];
 }
 
 static void secp256k1_ecdsa_recoverable_signature_save(secp256k1_ecdsa_recoverable_signature* sig, const secp256k1_scalar* r, const secp256k1_scalar* s, int recid) {
-    if (sizeof(secp256k1_scalar) == 32) {
-        memcpy(&sig->data[0], r, 32);
-        memcpy(&sig->data[32], s, 32);
+    if (sizeof(secp256k1_scalar) == SECP256K1_SCALAR_BYTES) {
+        memcpy(&sig->data[0], r, SECP256K1_SCALAR_BYTES);
+        memcpy(&sig->data[SECP256K1_SCALAR_BYTES], s, SECP256K1_SCALAR_BYTES);
     } else {
         secp256k1_scalar_get_b32(&sig->data[0], r);
-        secp256k1_scalar_get_b32(&sig->data[32], s);
+        secp256k1_scalar_get_b32(&sig->data[SECP256K1_SCALAR_BYTES], s);
     }
-    sig->data[64] = recid;
+    sig->data[2 * SECP256K1_SCALAR_BYTES] = recid;
 }
 
 int secp256k1_ecdsa_recoverable_signature_parse_compact(const secp256k1_context* ctx, secp256k1_ecdsa_recoverable_signature* sig, const unsigned char *input64, int recid) {
@@ -51,7 +51,7 @@ int secp256k1_ecdsa_recoverable_signature_parse_compact(const secp256k1_context*
 
     secp256k1_scalar_set_b32(&r, &input64[0], &overflow);
     ret &= !overflow;
-    secp256k1_scalar_set_b32(&s, &input64[32], &overflow);
+    secp256k1_scalar_set_b32(&s, &input64[SECP256K1_SCALAR_BYTES], &overflow);
     ret &= !overflow;
     if (ret) {
         secp256k1_ecdsa_recoverable_signature_save(sig, &r, &s, recid);
@@ -71,7 +71,7 @@ int secp256k1_ecdsa_recoverable_signature_serialize_compact(const secp256k1_cont
 
     secp256k1_ecdsa_recoverable_signature_load(ctx, &r, &s, recid, sig);
     secp256k1_scalar_get_b32(&output64[0], &r);
-    secp256k1_scalar_get_b32(&output64[32], &s);
+    secp256k1_scalar_get_b32(&output64[SECP256K1_SCALAR_BYTES], &s);
     return 1;
 }
 
@@ -89,7 +89,7 @@ int secp256k1_ecdsa_recoverable_signature_convert(const secp256k1_context* ctx, 
 }
 
 static int secp256k1_ecdsa_sig_recover(const secp256k1_scalar *sigr, const secp256k1_scalar* sigs, secp256k1_ge *pubkey, const secp256k1_scalar *message, int recid) {
-    unsigned char brx[32];
+    unsigned char brx[SECP256K1_SCALAR_BYTES];
     secp256k1_fe fx;
     secp256k1_ge x;
     secp256k1_gej xj;

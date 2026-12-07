@@ -17,16 +17,16 @@ static int recovery_test_nonce_function(unsigned char *nonce32, const unsigned c
 
     /* On the first run, return 0 to force a second run */
     if (counter == 0) {
-        memset(nonce32, 0, 32);
+        memset(nonce32, 0, SECP256K1_SCALAR_BYTES);
         return 1;
     }
     /* On the second run, return an overflow to force a third run */
     if (counter == 1) {
-        memset(nonce32, 0xff, 32);
+        memset(nonce32, 0xff, SECP256K1_SCALAR_BYTES);
         return 1;
     }
     /* On the next run, return a valid nonce, but flip a coin as to whether or not to fail signing. */
-    memset(nonce32, 1, 32);
+    memset(nonce32, 1, SECP256K1_SCALAR_BYTES);
     return testrand_bits(1);
 }
 
@@ -36,11 +36,11 @@ static void test_ecdsa_recovery_api_internal(void) {
     secp256k1_pubkey recpubkey;
     secp256k1_ecdsa_signature normal_sig;
     secp256k1_ecdsa_recoverable_signature recsig;
-    unsigned char privkey[32] = { 1 };
-    unsigned char message[32] = { 2 };
+    unsigned char privkey[SECP256K1_SCALAR_BYTES] = { 1 };
+    unsigned char message[SECP256K1_SCALAR_BYTES] = { 2 };
     int recid = 0;
-    unsigned char sig[74];
-    unsigned char zero_privkey[32] = { 0 };
+    unsigned char sig[2 * SECP256K1_SCALAR_BYTES + 10];
+    unsigned char zero_privkey[SECP256K1_SCALAR_BYTES] = { 0 };
     const unsigned char *over_privkey = secp256k1_group_order_bytes;
 
     /* Construct and verify corresponding public key. */
@@ -87,21 +87,21 @@ static void test_ecdsa_recovery_api_internal(void) {
     CHECK_ILLEGAL(CTX, secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &recsig, sig, -1));
     CHECK_ILLEGAL(CTX, secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &recsig, sig, 5));
     /* overflow in signature will not result in calling illegal_callback */
-    memcpy(sig, over_privkey, 32);
+    memcpy(sig, over_privkey, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &recsig, sig, recid) == 0);
     /* Same if only S overflows */
-    memcpy(sig, privkey, 32);
-    memcpy(sig + 32, over_privkey, 32);
+    memcpy(sig, privkey, SECP256K1_SCALAR_BYTES);
+    memcpy(sig + SECP256K1_SCALAR_BYTES, over_privkey, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &recsig, sig, recid) == 0);
 }
 
 static void test_ecdsa_recovery_end_to_end_internal(void) {
     unsigned char extra[32] = {0x00};
-    unsigned char privkey[32];
-    unsigned char message[32];
+    unsigned char privkey[SECP256K1_SCALAR_BYTES];
+    unsigned char message[SECP256K1_SCALAR_BYTES];
     secp256k1_ecdsa_signature signature[5];
     secp256k1_ecdsa_recoverable_signature rsignature[5];
-    unsigned char sig[74];
+    unsigned char sig[2 * SECP256K1_SCALAR_BYTES + 10];
     secp256k1_pubkey pubkey;
     secp256k1_pubkey recpubkey;
     int recid = 0;
@@ -132,7 +132,7 @@ static void test_ecdsa_recovery_end_to_end_internal(void) {
     CHECK(secp256k1_ecdsa_sign_recoverable(CTX, &rsignature[3], message, privkey, NULL, extra) == 1);
     CHECK(secp256k1_ecdsa_recoverable_signature_serialize_compact(CTX, sig, &recid, &rsignature[4]) == 1);
     CHECK(secp256k1_ecdsa_recoverable_signature_convert(CTX, &signature[4], &rsignature[4]) == 1);
-    CHECK(memcmp(&signature[4], &signature[0], 64) == 0);
+    CHECK(memcmp(&signature[4], &signature[0], 2 * SECP256K1_SCALAR_BYTES) == 0);
     CHECK(secp256k1_ecdsa_verify(CTX, &signature[4], message, &pubkey) == 1);
     memset(&rsignature[4], 0, sizeof(rsignature[4]));
     CHECK(secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &rsignature[4], sig, recid) == 1);
@@ -311,15 +311,15 @@ static void test_ecdsa_recovery_edge_cases(void) {
         CHECK(secp256k1_ecdsa_signature_parse_der(CTX, &sig, sigcder, sizeof(sigcder)) == 1);
         CHECK(secp256k1_ecdsa_verify(CTX, &sig, msg32, &pubkeyc) == 1);
         sigcder[4] = 0;
-        sigc64[31] = 0;
+        sigc64[SECP256K1_SCALAR_BYTES - 1] = 0;
         CHECK(secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &rsig, sigc64, 0) == 1);
         CHECK(secp256k1_ecdsa_recover(CTX, &pubkeyb, &rsig, msg32) == 0);
         CHECK(secp256k1_ecdsa_signature_parse_der(CTX, &sig, sigcder, sizeof(sigcder)) == 1);
         CHECK(secp256k1_ecdsa_verify(CTX, &sig, msg32, &pubkeyc) == 0);
         sigcder[4] = 1;
         sigcder[7] = 0;
-        sigc64[31] = 1;
-        sigc64[63] = 0;
+        sigc64[SECP256K1_SCALAR_BYTES - 1] = 1;
+        sigc64[2 * SECP256K1_SCALAR_BYTES - 1] = 0;
         CHECK(secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &rsig, sigc64, 0) == 1);
         CHECK(secp256k1_ecdsa_recover(CTX, &pubkeyb, &rsig, msg32) == 0);
         CHECK(secp256k1_ecdsa_signature_parse_der(CTX, &sig, sigcder, sizeof(sigcder)) == 1);

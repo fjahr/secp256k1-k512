@@ -22,7 +22,7 @@ extern "C" {
  *  memcmp'ed.
  */
 typedef struct secp256k1_ecdsa_recoverable_signature {
-    unsigned char data[65];
+    unsigned char data[SECP256K1_CURVE_BITS / 4 + 1];
 } secp256k1_ecdsa_recoverable_signature;
 
 /** Parse a compact ECDSA signature (64 bytes + recovery id).
