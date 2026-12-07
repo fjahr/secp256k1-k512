@@ -956,6 +956,31 @@ SECP256K1_API int secp256k1_tagged_sha256(
     size_t msglen
 ) SECP256K1_ARG_NONNULL(1) SECP256K1_ARG_NONNULL(2) SECP256K1_ARG_NONNULL(3) SECP256K1_ARG_NONNULL(5);
 
+#if SECP256K1_CURVE_BITS == 512
+/** Compute a tagged hash like secp256k1_tagged_sha256 with SHA512.
+ *
+ *  This function returns SHA512(SHA512(tag)||SHA512(tag)||msg). Its output has
+ *  the size of the messages that the 512-bit curve signs. It exists in the
+ *  512-bit build only.
+ *
+ *  Returns: 1 always.
+ *  Args:    ctx: pointer to a context object
+ *  Out:  hash64: pointer to a 64-byte array to store the resulting hash
+ *  In:      tag: pointer to an array containing the tag
+ *        taglen: length of the tag array
+ *           msg: pointer to an array containing the message
+ *        msglen: length of the message array
+ */
+SECP256K1_API int secp256k1_tagged_sha512(
+    const secp256k1_context *ctx,
+    unsigned char *hash64,
+    const unsigned char *tag,
+    size_t taglen,
+    const unsigned char *msg,
+    size_t msglen
+) SECP256K1_ARG_NONNULL(1) SECP256K1_ARG_NONNULL(2) SECP256K1_ARG_NONNULL(3) SECP256K1_ARG_NONNULL(5);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

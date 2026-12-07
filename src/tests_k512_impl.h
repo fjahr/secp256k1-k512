@@ -242,4 +242,24 @@ static void run_modinv_k512_tests(void) {
     }
 }
 
+/* Checks secp256k1_tagged_sha512 against a known answer. */
+static void run_tagged_sha512_api_tests(void) {
+    /* SHA512(SHA512("tag") || SHA512("tag") || "msg") */
+    static const unsigned char expected[64] = {
+        0xf2, 0x63, 0xb0, 0xce, 0xd2, 0x4d, 0x3c, 0x7d, 0x0a, 0xb6, 0x60, 0xc8, 0x54, 0xb8, 0xf9, 0x5d,
+        0x23, 0xfa, 0x1b, 0xd8, 0x3f, 0x7c, 0x83, 0x14, 0xae, 0x1e, 0x7f, 0xd5, 0xe0, 0x32, 0x6e, 0x88,
+        0x57, 0x9f, 0xe5, 0xa1, 0x08, 0xf1, 0x04, 0x12, 0x7c, 0x00, 0xf6, 0x44, 0x75, 0xdb, 0x38, 0x8f,
+        0xdf, 0x82, 0x3a, 0x77, 0xc7, 0x3a, 0x35, 0x49, 0x76, 0xc9, 0x39, 0x85, 0x90, 0x35, 0xef, 0x70
+    };
+    static const unsigned char tag[3] = {'t', 'a', 'g'};
+    static const unsigned char msg[3] = {'m', 's', 'g'};
+    unsigned char hash64[64];
+
+    CHECK(secp256k1_tagged_sha512(CTX, hash64, tag, sizeof(tag), msg, sizeof(msg)) == 1);
+    CHECK(memcmp(hash64, expected, sizeof(hash64)) == 0);
+    CHECK_ILLEGAL(CTX, secp256k1_tagged_sha512(CTX, NULL, tag, sizeof(tag), msg, sizeof(msg)));
+    CHECK_ILLEGAL(CTX, secp256k1_tagged_sha512(CTX, hash64, NULL, 0, msg, sizeof(msg)));
+    CHECK_ILLEGAL(CTX, secp256k1_tagged_sha512(CTX, hash64, tag, sizeof(tag), NULL, 0));
+}
+
 #endif /* SECP256K1_TESTS_K512_IMPL_H */

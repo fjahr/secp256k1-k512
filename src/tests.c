@@ -8536,6 +8536,9 @@ static const struct tf_test_entry tests_hash[] = {
     CASE(hmac_sha512_tests),
     CASE(rfc6979_hmac_sha512_tests),
     CASE(tagged_sha512_tests),
+#if SECP256K1_CURVE_BITS == 512
+    CASE(tagged_sha512_api_tests),
+#endif
 };
 
 static const struct tf_test_entry tests_scalar[] = {
