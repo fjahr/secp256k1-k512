@@ -10,7 +10,9 @@
 #include "field.h"
 #include "util.h"
 
-#if defined(SECP256K1_WIDEMUL_INT128)
+#if SECP256K1_CURVE_BITS == 512
+#include "field_10x52_impl.h"
+#elif defined(SECP256K1_WIDEMUL_INT128)
 #include "field_5x52_impl.h"
 #elif defined(SECP256K1_WIDEMUL_INT64)
 #include "field_10x26_impl.h"
@@ -34,6 +36,9 @@ SECP256K1_INLINE static int secp256k1_fe_equal(const secp256k1_fe *a, const secp
     return secp256k1_fe_normalizes_to_zero(&na);
 }
 
+#if SECP256K1_CURVE_BITS == 512
+#include "field_k512_impl.h"
+#else
 static int secp256k1_fe_sqrt(secp256k1_fe * SECP256K1_RESTRICT r, const secp256k1_fe * SECP256K1_RESTRICT a) {
     /** Given that p is congruent to 3 mod 4, we can compute the square root of
      *  a mod p as the (p+1)/4'th power of a.
@@ -144,6 +149,7 @@ static int secp256k1_fe_sqrt(secp256k1_fe * SECP256K1_RESTRICT r, const secp256k
 #endif
     return ret;
 }
+#endif
 
 #ifndef VERIFY
 static void secp256k1_fe_verify(const secp256k1_fe *a) { (void)a; }

@@ -37,11 +37,9 @@
 #  define SECP256K1_FE_VERIFY_FIELDS
 #endif
 
-#if SECP256K1_CURVE_BITS != 256
-#error "The field is not implemented for this curve yet"
-#endif
-
-#if defined(SECP256K1_WIDEMUL_INT128)
+#if SECP256K1_CURVE_BITS == 512
+#include "field_10x52.h"
+#elif defined(SECP256K1_WIDEMUL_INT128)
 #include "field_5x52.h"
 #elif defined(SECP256K1_WIDEMUL_INT64)
 #include "field_10x26.h"
@@ -49,6 +47,9 @@
 #error "Please select wide multiplication implementation"
 #endif
 
+#if SECP256K1_CURVE_BITS == 512
+#include "field_k512.h"
+#else
 #ifdef VERIFY
 /* Magnitude and normalized value for constants. */
 #define SECP256K1_FE_VERIFY_CONST(d7, d6, d5, d4, d3, d2, d1, d0) \
@@ -74,6 +75,7 @@ static const secp256k1_fe secp256k1_const_beta = SECP256K1_FE_CONST(
     0x7ae96a2bul, 0x657c0710ul, 0x6e64479eul, 0xac3434e9ul,
     0x9cf04975ul, 0x12f58995ul, 0xc1396c28ul, 0x719501eeul
 );
+#endif
 
 #ifndef VERIFY
 /* In non-VERIFY mode, we #define the fe operations to be identical to their
