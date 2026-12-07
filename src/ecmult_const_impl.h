@@ -366,8 +366,17 @@ static int secp256k1_ecmult_const_xonly(secp256k1_fe* r, const secp256k1_fe *n, 
         secp256k1_fe b;
         VERIFY_CHECK(!secp256k1_fe_normalizes_to_zero(d));
         secp256k1_fe_sqr(&b, d);
+#if SECP256K1_B > 8
+        {
+            /* A test curve over the 512-bit field. Its B is too large for the multiplication
+             * by an integer below. */
+            static const secp256k1_fe fe_b = SECP256K1_FE_CONST(0, 0, 0, 0, 0, 0, 0, SECP256K1_B);
+            secp256k1_fe_mul(&b, &b, &fe_b);
+        }
+#else
         VERIFY_CHECK(SECP256K1_B <= 8); /* magnitude of b will be <= 8 after the next call */
         secp256k1_fe_mul_int(&b, SECP256K1_B);
+#endif
         secp256k1_fe_mul(&b, &b, d);
         secp256k1_fe_add(&g, &b);
         if (!known_on_curve) {

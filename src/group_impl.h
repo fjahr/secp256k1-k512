@@ -1021,8 +1021,17 @@ SECP256K1_INLINE static int secp256k1_ge_impl_x_frac_on_curve_var(const secp256k
      secp256k1_fe_mul(&r, &r, &t); /* r = xd*xn^3 */
      secp256k1_fe_sqr(&t, xd); /* t = xd^2 */
      secp256k1_fe_sqr(&t, &t); /* t = xd^4 */
+#if SECP256K1_B > 31
+     {
+         /* A test curve over the 512-bit field. Its B is too large for the multiplication
+          * by an integer below. */
+         static const secp256k1_fe fe_b = SECP256K1_FE_CONST(0, 0, 0, 0, 0, 0, 0, SECP256K1_B);
+         secp256k1_fe_mul(&t, &t, &fe_b); /* t = B*xd^4 */
+     }
+#else
      VERIFY_CHECK(SECP256K1_B <= 31);
      secp256k1_fe_mul_int(&t, SECP256K1_B); /* t = 7*xd^4 */
+#endif
      secp256k1_fe_add(&r, &t); /* r = xd*xn^3 + 7*xd^4 */
      return secp256k1_fe_is_square_var(&r);
 }
