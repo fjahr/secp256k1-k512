@@ -94,6 +94,7 @@ class FixedBase:
 
 
 MUL_G = FixedBase()
+MUSIG_G = MUL_G
 
 
 def accumulate(h, pt):
@@ -199,6 +200,60 @@ def schnorr_verify(px, msg, sig):
     e = schnorr_challenge(r, px, msg)
     big_r = pt_add(P, MUL_G(s), mul(N - e, pub))
     return big_r is not None and big_r[1] % 2 == 0 and big_r[0] == r
+
+
+def compressed_ext(pt):
+    return bytes(NBYTES + 1) if pt is None else compressed(pt)
+
+
+def musig_sign(seckeys, secrands, msg):
+    """BIP-327 for two or more signers, with SHA-512, 64-byte values and the
+    Schnorr challenge of the 512-bit scheme. No tweaks and no extra input.
+
+    Returns the aggregate public key, the public nonces, the aggregate nonce,
+    the partial signatures and the final signature.
+    """
+    def hash_scalar(tag, *parts):
+        return int.from_bytes(tagged_hash(tag, *parts), "big") % N
+
+    pubs = [MUSIG_G(int.from_bytes(sk, "big")) for sk in seckeys]
+    pks = [compressed(pt) for pt in pubs]
+    list_hash = tagged_hash(b"KeyAgg list", *pks)
+    second = next((pk for pk in pks if pk != pks[0]), None)
+    coefs = [1 if pk == second else hash_scalar(b"KeyAgg coefficient", list_hash, pk) for pk in pks]
+    agg = None
+    for a, pt in zip(coefs, pubs):
+        agg = pt_add(P, agg, mul(a, pt))
+    agg_x = b64(agg[0])
+
+    secnonces, pubnonces = [], []
+    for sk, pk, rand in zip(seckeys, pks, secrands):
+        mask = tagged_hash(b"MuSig/aux", rand)
+        seed = bytes(x ^ y for x, y in zip(sk, mask))
+        common = (seed + bytes([len(pk)]) + pk + bytes([len(agg_x)]) + agg_x +
+                  b"\x01" + len(msg).to_bytes(8, "big") + msg + (0).to_bytes(4, "big"))
+        ks = [hash_scalar(b"MuSig/nonce", common, bytes([i])) for i in (0, 1)]
+        assert all(ks)
+        secnonces.append(ks)
+        pubnonces.append(compressed(MUSIG_G(ks[0])) + compressed(MUSIG_G(ks[1])))
+    r1 = r2 = None
+    for ks in secnonces:
+        r1, r2 = pt_add(P, r1, MUSIG_G(ks[0])), pt_add(P, r2, MUSIG_G(ks[1]))
+    aggnonce = compressed_ext(r1) + compressed_ext(r2)
+    b = hash_scalar(b"MuSig/noncecoef", aggnonce, agg_x, msg)
+    big_r = pt_add(P, r1, mul(b, r2))
+    assert big_r is not None
+    e = schnorr_challenge(big_r[0], agg[0], msg)
+    partials = []
+    for sk, a, ks in zip(seckeys, coefs, secnonces):
+        k1, k2 = ks if big_r[1] % 2 == 0 else (N - ks[0], N - ks[1])
+        d = int.from_bytes(sk, "big")
+        if agg[1] & 1:
+            d = N - d
+        partials.append((k1 + b * k2 + e * a * d) % N)
+    sig = b64(big_r[0]) + b64(sum(partials) % N)
+    assert schnorr_verify(agg[0], msg, sig)
+    return agg_x, pubnonces, aggnonce, [b64(s) for s in partials], sig, agg[1] & 1, big_r[1] & 1
 
 
 # Output helpers.
@@ -633,6 +688,49 @@ def main():
     print()
     print("/* Byte strings that are not x-only public keys: an x that is not on the curve, p, and p + 2. */")
     print("static const unsigned char secp256k1_tests_k512_xonly_invalid[3][64] = " + "\n".join(byte_table([b64(off_curve), b64(P), b64(P + 2)])) + ";")
+
+    # MuSig2.
+    print()
+    print("/* MuSig2 sessions of two signers for the scheme that src/modules/musig/main_k512_impl.h")
+    print(" * describes. The second session has the same key twice. */")
+    print("static const struct {")
+    print("    unsigned char seckey[2][64];")
+    print("    unsigned char secrand[2][64];")
+    print("    unsigned char msg[64];")
+    print("    unsigned char agg_pk[64];")
+    print("    unsigned char pubnonce[2][130];")
+    print("    unsigned char aggnonce[130];")
+    print("    unsigned char partial_sig[2][64];")
+    print("    unsigned char sig[128];")
+    print("} secp256k1_tests_k512_musig_kat[] = {")
+    parities = set()
+    sessions = 0
+    while len(parities) < 4 or sessions < 4:
+        seckeys = [b64(rand_scalar()), b64(rand_scalar())]
+        if sessions == 1:
+            seckeys[1] = seckeys[0]
+        secrands = [b64(rng.bits(512)), b64(rng.bits(512))]
+        msg = b64(rng.bits(512))
+        agg_x, pubnonces, aggnonce, partials, sig, p_odd, r_odd = musig_sign(seckeys, secrands, msg)
+        if sessions >= 4 and (p_odd, r_odd) in parities:
+            continue
+        parities.add((p_odd, r_odd))
+        sessions += 1
+
+        def rows(data):
+            return "{\n" + "\n".join(byte_rows(data, "            ")) + "\n        }"
+
+        print("    {")
+        for group in (seckeys, secrands):
+            print("        {" + ", ".join(rows(x) for x in group) + "},")
+        print("        " + rows(msg) + ",")
+        print("        " + rows(agg_x) + ",")
+        print("        {" + ", ".join(rows(x) for x in pubnonces) + "},")
+        print("        " + rows(aggnonce) + ",")
+        print("        {" + ", ".join(rows(x) for x in partials) + "},")
+        print("        " + rows(sig))
+        print("    },")
+    print("};")
 
     # Modular inversion.
     def divsteps(modulus, x):
