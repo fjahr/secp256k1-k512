@@ -29,9 +29,9 @@ static const unsigned char secp256k1_group_order_bytes[32] = {
 };
 
 static void testutil_random_fe(secp256k1_fe *x) {
-    unsigned char bin[32];
+    unsigned char bin[SECP256K1_FE_BYTES];
     do {
-        testrand256(bin);
+        testrand_bytes(bin, sizeof(bin));
         if (secp256k1_fe_set_b32_limit(x, bin)) {
             return;
         }
@@ -61,9 +61,9 @@ static void testutil_random_fe_magnitude(secp256k1_fe *fe, int m) {
 }
 
 static void testutil_random_fe_test(secp256k1_fe *x) {
-    unsigned char bin[32];
+    unsigned char bin[SECP256K1_FE_BYTES];
     do {
-        testrand256_test(bin);
+        testrand_bytes_test(bin, sizeof(bin));
         if (secp256k1_fe_set_b32_limit(x, bin)) {
             return;
         }
@@ -128,9 +128,9 @@ static void testutil_random_pubkey_test(secp256k1_pubkey *pk) {
 
 static void testutil_random_scalar_order_test(secp256k1_scalar *num) {
     do {
-        unsigned char b32[32];
+        unsigned char b32[SECP256K1_SCALAR_BYTES];
         int overflow = 0;
-        testrand256_test(b32);
+        testrand_bytes_test(b32, sizeof(b32));
         secp256k1_scalar_set_b32(num, b32, &overflow);
         if (overflow || secp256k1_scalar_is_zero(num)) {
             continue;
@@ -141,9 +141,9 @@ static void testutil_random_scalar_order_test(secp256k1_scalar *num) {
 
 static void testutil_random_scalar_order(secp256k1_scalar *num) {
     do {
-        unsigned char b32[32];
+        unsigned char b32[SECP256K1_SCALAR_BYTES];
         int overflow = 0;
-        testrand256(b32);
+        testrand_bytes(b32, sizeof(b32));
         secp256k1_scalar_set_b32(num, b32, &overflow);
         if (overflow || secp256k1_scalar_is_zero(num)) {
             continue;
