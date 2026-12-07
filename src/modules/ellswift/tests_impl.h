@@ -18,15 +18,15 @@ struct ellswift_xswiftec_inv_test {
 };
 
 struct ellswift_decode_test {
-    unsigned char enc[64];
+    unsigned char enc[2 * SECP256K1_FE_BYTES];
     secp256k1_fe x;
     int odd_y;
 };
 
 struct ellswift_xdh_test {
-    unsigned char priv_ours[32];
-    unsigned char ellswift_ours[64];
-    unsigned char ellswift_theirs[64];
+    unsigned char priv_ours[SECP256K1_SCALAR_BYTES];
+    unsigned char ellswift_ours[2 * SECP256K1_FE_BYTES];
+    unsigned char ellswift_theirs[2 * SECP256K1_FE_BYTES];
     int initiating;
     unsigned char shared_secret[32];
 };
@@ -174,7 +174,7 @@ static int ellswift_xdh_hash_x32(unsigned char *output, const unsigned char *x32
     (void)ell_a64;
     (void)ell_b64;
     (void)data;
-    memcpy(output, x32, 32);
+    memcpy(output, x32, SECP256K1_FE_BYTES);
     return 1;
 }
 
@@ -240,8 +240,8 @@ void ellswift_xdh_test_vectors_tests(void) {
 void ellswift_encode_decode_roundtrip_tests(void) {
     int i;
     for (i = 0; i < 1000 * COUNT; i++) {
-        unsigned char rnd32[32];
-        unsigned char ell64[64];
+        unsigned char rnd32[SECP256K1_SCALAR_BYTES];
+        unsigned char ell64[2 * SECP256K1_FE_BYTES];
         secp256k1_ge g, g2;
         secp256k1_pubkey pubkey, pubkey2;
         /* Generate random public key and random randomizer. */
@@ -261,12 +261,12 @@ void ellswift_encode_decode_roundtrip_tests(void) {
 void ellswift_create_tests(void) {
     int i;
     for (i = 0; i < 400 * COUNT; i++) {
-        unsigned char auxrnd32[32], sec32[32];
+        unsigned char auxrnd32[SECP256K1_SCALAR_BYTES], sec32[SECP256K1_SCALAR_BYTES];
         secp256k1_scalar sec;
         secp256k1_gej res;
         secp256k1_ge dec;
         secp256k1_pubkey pub;
-        unsigned char ell64[64];
+        unsigned char ell64[2 * SECP256K1_FE_BYTES];
         int ret;
         /* Generate random secret key and random randomizer. */
         if (i & 1) testrand256_test(auxrnd32);
@@ -287,7 +287,7 @@ void ellswift_create_tests(void) {
 void ellswift_compute_shared_secret_tests(void) {
     int i;
     for (i = 0; i < 800 * COUNT; i++) {
-        unsigned char ell64[64], sec32[32], share32[32];
+        unsigned char ell64[2 * SECP256K1_FE_BYTES], sec32[SECP256K1_SCALAR_BYTES], share32[SECP256K1_FE_BYTES];
         secp256k1_scalar sec;
         secp256k1_ge dec, res;
         secp256k1_fe share_x;
@@ -322,11 +322,11 @@ void ellswift_xdh_correctness_tests(void) {
     int i;
     /* Verify the joint behavior of secp256k1_ellswift_xdh */
     for (i = 0; i < 200 * COUNT; i++) {
-        unsigned char auxrnd32a[32], auxrnd32b[32], auxrnd32a_bad[32], auxrnd32b_bad[32];
-        unsigned char sec32a[32], sec32b[32], sec32a_bad[32], sec32b_bad[32];
+        unsigned char auxrnd32a[SECP256K1_SCALAR_BYTES], auxrnd32b[SECP256K1_SCALAR_BYTES], auxrnd32a_bad[SECP256K1_SCALAR_BYTES], auxrnd32b_bad[SECP256K1_SCALAR_BYTES];
+        unsigned char sec32a[SECP256K1_SCALAR_BYTES], sec32b[SECP256K1_SCALAR_BYTES], sec32a_bad[SECP256K1_SCALAR_BYTES], sec32b_bad[SECP256K1_SCALAR_BYTES];
         secp256k1_scalar seca, secb;
-        unsigned char ell64a[64], ell64b[64], ell64a_bad[64], ell64b_bad[64];
-        unsigned char share32a[32], share32b[32], share32_bad[32];
+        unsigned char ell64a[2 * SECP256K1_FE_BYTES], ell64b[2 * SECP256K1_FE_BYTES], ell64a_bad[2 * SECP256K1_FE_BYTES], ell64b_bad[2 * SECP256K1_FE_BYTES];
+        unsigned char share32a[SECP256K1_FE_BYTES], share32b[SECP256K1_FE_BYTES], share32_bad[SECP256K1_FE_BYTES];
         unsigned char prefix64[64];
         secp256k1_ellswift_xdh_hash_function hash_function;
         void* data;
@@ -437,8 +437,8 @@ void ellswift_xdh_ctx_sha256_tests(void) {
     /* Check ctx-provided SHA256 compression override takes effect */
     secp256k1_context *ctx = secp256k1_context_clone(CTX);
     unsigned char out_default[65], out_custom[65];
-    const unsigned char skA[32] = {1}, skB[32] = {2};
-    unsigned char keyA[64], keyB[64], data[64] = {0};
+    const unsigned char skA[SECP256K1_SCALAR_BYTES] = {1}, skB[SECP256K1_SCALAR_BYTES] = {2};
+    unsigned char keyA[2 * SECP256K1_FE_BYTES], keyB[2 * SECP256K1_FE_BYTES], data[64] = {0};
     secp256k1_ellswift_xdh_hash_function hash_fn;
     int i;
 
@@ -501,12 +501,12 @@ void ellswift_hash_init_tests(void) {
 }
 
 void ellswift_xdh_bad_scalar_tests(void) {
-    unsigned char s_zero[32] = { 0 };
-    unsigned char s_overflow_minus1[32] = { 0 };
-    unsigned char s_overflow_plus1[32] = { 0 };
-    unsigned char s_good[32] = { 0 };
-    unsigned char ell_a64[64], ell_b64[64];
-    unsigned char output[32];
+    unsigned char s_zero[SECP256K1_SCALAR_BYTES] = { 0 };
+    unsigned char s_overflow_minus1[SECP256K1_SCALAR_BYTES] = { 0 };
+    unsigned char s_overflow_plus1[SECP256K1_SCALAR_BYTES] = { 0 };
+    unsigned char s_good[SECP256K1_SCALAR_BYTES] = { 0 };
+    unsigned char ell_a64[2 * SECP256K1_FE_BYTES], ell_b64[2 * SECP256K1_FE_BYTES];
+    unsigned char output[SECP256K1_FE_BYTES];
     secp256k1_scalar rand_scalar;
 
     testutil_random_scalar_order(&rand_scalar);
@@ -517,10 +517,10 @@ void ellswift_xdh_bad_scalar_tests(void) {
     testrand256_test(ell_b64);
     testrand256_test(ell_b64 + 32);
 
-    memcpy(s_overflow_minus1, secp256k1_group_order_bytes, 32);
-    s_overflow_minus1[31] -= 1;
-    memcpy(s_overflow_plus1, secp256k1_group_order_bytes, 32);
-    s_overflow_plus1[31] += 1;
+    memcpy(s_overflow_minus1, secp256k1_group_order_bytes, SECP256K1_SCALAR_BYTES);
+    s_overflow_minus1[SECP256K1_SCALAR_BYTES - 1] -= 1;
+    memcpy(s_overflow_plus1, secp256k1_group_order_bytes, SECP256K1_SCALAR_BYTES);
+    s_overflow_plus1[SECP256K1_SCALAR_BYTES - 1] += 1;
     CHECK(secp256k1_ellswift_xdh(CTX, output, ell_a64, ell_b64, s_zero, 0, &ellswift_xdh_hash_x32, NULL) == 0);
     CHECK(secp256k1_ellswift_xdh(CTX, output, ell_a64, ell_b64, secp256k1_group_order_bytes, 0, &ellswift_xdh_hash_x32, NULL) == 0);
     CHECK(secp256k1_ellswift_xdh(CTX, output, ell_a64, ell_b64, s_overflow_plus1, 0, &ellswift_xdh_hash_x32, NULL) == 0);
