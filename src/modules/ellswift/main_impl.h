@@ -461,6 +461,7 @@ int secp256k1_ellswift_create(const secp256k1_context *ctx, unsigned char *ell64
     secp256k1_curvehash_write(&ctx->hash_ctx, &hash, seckey32, SECP256K1_SCALAR_BYTES);
     secp256k1_curvehash_write(&ctx->hash_ctx, &hash, zero32, sizeof(zero32));
     /* Declassify only hash state. seckey32 has been hashed, but copy remains in the hash buffer */
+    VERIFY_CHECK(hash.bytes % SECP256K1_CURVEHASH_BLOCK_BYTES == 0);
     secp256k1_declassify(ctx, &hash.s, sizeof(hash.s));
     if (auxrnd32) secp256k1_curvehash_write(&ctx->hash_ctx, &hash, auxrnd32, SECP256K1_SCALAR_BYTES);
 
