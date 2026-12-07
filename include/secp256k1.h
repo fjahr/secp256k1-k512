@@ -23,6 +23,12 @@ extern "C" {
  *  secp256k1_sha256_compression_function gets and the output of
  *  secp256k1_tagged_sha256. The headers of the modules name the sizes that
  *  stay in them.
+ *
+ *  The 512-bit curve uses SHA512 for nonces and for the tagged hashes inside
+ *  the signature schemes of the modules, where the documentation names
+ *  SHA256. secp256k1_context_set_sha256_compression does not replace that
+ *  function. Numbers that follow from the curve, such as half of the group
+ *  order or a probability of 2^-128, are those of secp256k1.
  */
 #ifndef SECP256K1_CURVE_BITS
 # define SECP256K1_CURVE_BITS 256

@@ -386,6 +386,10 @@ static void secp256k1_rfc6979_hmac_sha256_clear(secp256k1_rfc6979_hmac_sha256 *r
     secp256k1_memclear_explicit(rng, sizeof(*rng));
 }
 
+#if SECP256K1_CURVE_BITS == 512
+#include "hash_k512_impl.h"
+#endif
+
 #undef Round
 #undef sigma1
 #undef sigma0
