@@ -29,3 +29,13 @@ print("Field constants, used in src/field_k512.h:")
 print("  lowest 32 bits of p      = 0x%x" % (P % 2^32))
 print("  beta =")
 print(words(BETA))
+
+def limbs64(v, n):
+    """v as n 64-bit limbs, least significant limb first."""
+    return ", ".join("0x%016X" % ((int(v) >> (64 * i)) & (2^64 - 1)) for i in range(n))
+
+print()
+print("Group order, used in src/scalar_8x64_impl.h (64-bit limbs, least significant first):")
+print("  n          = " + limbs64(N, 8))
+print("  2^512 - n  = " + limbs64(2^512 - N, 5))
+print("  n >> 1     = " + limbs64(N >> 1, 8))
