@@ -18,6 +18,10 @@ typedef struct {
 static void bench_ecdh_setup(void* arg) {
     int i;
     bench_ecdh_data *data = (bench_ecdh_data*)arg;
+#if SECP256K1_CURVE_BITS == 512
+    /* The point with an even Y whose X coordinate is 2^504. */
+    const unsigned char point[SECP256K1_FE_BYTES + 1] = {0x02, 0x01};
+#else
     const unsigned char point[] = {
         0x03,
         0x54, 0x94, 0xc1, 0x5d, 0x32, 0x09, 0x97, 0x06,
@@ -25,6 +29,7 @@ static void bench_ecdh_setup(void* arg) {
         0x75, 0x7c, 0xe3, 0x0e, 0x4e, 0x8c, 0x90, 0xfb,
         0xa2, 0xba, 0xd1, 0x84, 0xf8, 0x83, 0xc6, 0x9f
     };
+#endif
 
     for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data->scalar[i] = i + 1;
