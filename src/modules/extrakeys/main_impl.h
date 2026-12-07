@@ -7,10 +7,6 @@
 #ifndef SECP256K1_MODULE_EXTRAKEYS_MAIN_H
 #define SECP256K1_MODULE_EXTRAKEYS_MAIN_H
 
-#if SECP256K1_CURVE_BITS != 256
-#error "The extrakeys module is not implemented for this curve yet"
-#endif
-
 #include "../../../include/secp256k1.h"
 #include "../../../include/secp256k1_extrakeys.h"
 #include "../../util.h"

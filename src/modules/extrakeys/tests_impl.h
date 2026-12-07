@@ -40,7 +40,11 @@ static void test_xonly_pubkey(void) {
 
     /* Choose a secret key such that the resulting pubkey and xonly_pubkey match. */
     memset(sk, 0, sizeof(sk));
+#if SECP256K1_CURVE_BITS == 512
+    sk[0] = 2;
+#else
     sk[0] = 1;
+#endif
     CHECK(secp256k1_ec_pubkey_create(CTX, &pk, sk) == 1);
     CHECK(secp256k1_xonly_pubkey_from_pubkey(CTX, &xonly_pk, &pk_parity, &pk) == 1);
     CHECK(memcmp(&pk, &xonly_pk, sizeof(pk)) == 0);
@@ -48,7 +52,11 @@ static void test_xonly_pubkey(void) {
 
     /* Choose a secret key such that pubkey and xonly_pubkey are each others
      * negation. */
+#if SECP256K1_CURVE_BITS == 512
+    sk[0] = 1;
+#else
     sk[0] = 2;
+#endif
     CHECK(secp256k1_ec_pubkey_create(CTX, &pk, sk) == 1);
     CHECK(secp256k1_xonly_pubkey_from_pubkey(CTX, &xonly_pk, &pk_parity, &pk) == 1);
     CHECK(memcmp(&xonly_pk, &pk, sizeof(xonly_pk)) != 0);
@@ -109,6 +117,10 @@ static void test_xonly_pubkey(void) {
 }
 
 static void test_xonly_pubkey_comparison(void) {
+#if SECP256K1_CURVE_BITS == 512
+    unsigned char pk1_ser[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_XONLY_CMP_PK1;
+    const unsigned char pk2_ser[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_XONLY_CMP_PK2;
+#else
     unsigned char pk1_ser[32] = {
         0x58, 0x84, 0xb3, 0xa2, 0x4b, 0x97, 0x37, 0x88, 0x92, 0x38, 0xa6, 0x26, 0x62, 0x52, 0x35, 0x11,
         0xd0, 0x9a, 0xa1, 0x1b, 0x80, 0x0b, 0x5e, 0x93, 0x80, 0x26, 0x11, 0xef, 0x67, 0x4b, 0xd9, 0x23
@@ -117,6 +129,7 @@ static void test_xonly_pubkey_comparison(void) {
         0xde, 0x36, 0x0e, 0x87, 0x59, 0x8f, 0x3c, 0x01, 0x36, 0x2a, 0x2a, 0xb8, 0xc6, 0xf4, 0x5e, 0x4d,
         0xb2, 0xc2, 0xd5, 0x03, 0xa7, 0xf9, 0xf1, 0x4f, 0xa8, 0xfa, 0x95, 0xa8, 0xe9, 0x69, 0x76, 0x1c
     };
+#endif
     secp256k1_xonly_pubkey pk1;
     secp256k1_xonly_pubkey pk2;
 
