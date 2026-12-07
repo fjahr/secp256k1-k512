@@ -31,7 +31,8 @@
 #endif
 
 #define ECMULT_CONST_TABLE_SIZE (1L << (ECMULT_CONST_GROUP_SIZE - 1))
-#define ECMULT_CONST_GROUPS ((129 + ECMULT_CONST_GROUP_SIZE - 1) / ECMULT_CONST_GROUP_SIZE)
+/* The split scalars are below 2^(SECP256K1_CURVE_BITS/2 + 1), which is 2^129 for secp256k1. */
+#define ECMULT_CONST_GROUPS ((SECP256K1_CURVE_BITS / 2 + 1 + ECMULT_CONST_GROUP_SIZE - 1) / ECMULT_CONST_GROUP_SIZE)
 #define ECMULT_CONST_BITS (ECMULT_CONST_GROUPS * ECMULT_CONST_GROUP_SIZE)
 
 /** Fill a table 'pre' with precomputed odd multiples of a.
@@ -210,8 +211,9 @@ static void secp256k1_ecmult_const_gej(secp256k1_gej *r, const secp256k1_ge *a, 
     secp256k1_scalar_add(&v2, &v2, &S_OFFSET);
 
 #ifdef VERIFY
-    /* Verify that v1 and v2 are in range [0, 2^129-1]. */
-    for (i = 129; i < 256; ++i) {
+    /* Verify that v1 and v2 are in range [0, 2^129-1], or in the range with
+     * the corresponding exponent for another curve size. */
+    for (i = SECP256K1_CURVE_BITS / 2 + 1; i < SECP256K1_CURVE_BITS; ++i) {
         VERIFY_CHECK(secp256k1_scalar_get_bits_limb32(&v1, i, 1) == 0);
         VERIFY_CHECK(secp256k1_scalar_get_bits_limb32(&v2, i, 1) == 0);
     }
