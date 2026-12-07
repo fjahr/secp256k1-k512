@@ -295,7 +295,13 @@ int secp256k1_ec_pubkey_serialize(const secp256k1_context* ctx, unsigned char *o
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(outputlen != NULL);
+    /* The text of a failed check goes to the illegal argument callback, so
+     * the secp256k1 build keeps the line that it has upstream. */
+#if SECP256K1_CURVE_BITS == 256
     ARG_CHECK(*outputlen >= ((flags & SECP256K1_FLAGS_BIT_COMPRESSION) ? 33u : 65u));
+#else
+    ARG_CHECK(*outputlen >= ((flags & SECP256K1_FLAGS_BIT_COMPRESSION) ? SECP256K1_FE_BYTES + 1u : 2u * SECP256K1_FE_BYTES + 1u));
+#endif
     len = *outputlen;
     *outputlen = 0;
     ARG_CHECK(output != NULL);
