@@ -247,7 +247,7 @@ void ellswift_encode_decode_roundtrip_tests(void) {
         /* Generate random public key and random randomizer. */
         testutil_random_ge_test(&g);
         secp256k1_pubkey_save(&pubkey, &g);
-        testrand256(rnd32);
+        testrand_bytes(rnd32, sizeof(rnd32));
         /* Convert the public key to ElligatorSwift and back. */
         CHECK(secp256k1_ellswift_encode(CTX, ell64, &pubkey, rnd32) == 1);
         CHECK(secp256k1_ellswift_decode(CTX, &pubkey2, ell64) == 1);
@@ -269,7 +269,7 @@ void ellswift_create_tests(void) {
         unsigned char ell64[2 * SECP256K1_FE_BYTES];
         int ret;
         /* Generate random secret key and random randomizer. */
-        if (i & 1) testrand256_test(auxrnd32);
+        if (i & 1) testrand_bytes_test(auxrnd32, sizeof(auxrnd32));
         testutil_random_scalar_order_test(&sec);
         secp256k1_scalar_get_b32(sec32, &sec);
         /* Construct ElligatorSwift-encoded public keys for that key. */
@@ -298,8 +298,8 @@ void ellswift_compute_shared_secret_tests(void) {
         testutil_random_scalar_order_test(&sec);
         secp256k1_scalar_get_b32(sec32, &sec);
         /* Generate random ElligatorSwift encoding for the remote key and decode it. */
-        testrand256_test(ell64);
-        testrand256_test(ell64 + 32);
+        testrand_bytes_test(ell64, SECP256K1_FE_BYTES);
+        testrand_bytes_test(ell64 + SECP256K1_FE_BYTES, SECP256K1_FE_BYTES);
         CHECK(secp256k1_ellswift_decode(CTX, &pub, ell64) == 1);
         CHECK(secp256k1_pubkey_load(CTX, &dec, &pub) == 1);
         secp256k1_gej_set_ge(&decj, &dec);
@@ -347,8 +347,8 @@ void ellswift_xdh_correctness_tests(void) {
         }
 
         /* Generate random secret keys and random randomizers. */
-        testrand256_test(auxrnd32a);
-        testrand256_test(auxrnd32b);
+        testrand_bytes_test(auxrnd32a, sizeof(auxrnd32a));
+        testrand_bytes_test(auxrnd32b, sizeof(auxrnd32b));
         testutil_random_scalar_order_test(&seca);
         /* Draw secb uniformly at random to make sure that the secret keys
          * differ */
@@ -514,8 +514,8 @@ void ellswift_xdh_bad_scalar_tests(void) {
 
     CHECK(secp256k1_ellswift_create(CTX, ell_a64, s_good, NULL) == 1);
 
-    testrand256_test(ell_b64);
-    testrand256_test(ell_b64 + 32);
+    testrand_bytes_test(ell_b64, SECP256K1_FE_BYTES);
+    testrand_bytes_test(ell_b64 + SECP256K1_FE_BYTES, SECP256K1_FE_BYTES);
 
     memcpy(s_overflow_minus1, secp256k1_group_order_bytes, SECP256K1_SCALAR_BYTES);
     s_overflow_minus1[SECP256K1_SCALAR_BYTES - 1] -= 1;
