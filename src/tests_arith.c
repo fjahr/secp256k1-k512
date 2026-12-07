@@ -3,12 +3,12 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-/* Checks the field and scalar arithmetic against test vectors. The expected
- * values in the vectors were computed with Python integers, see
+/* Checks the field, scalar and group arithmetic against test vectors. The
+ * expected values in the vectors were computed with Python integers, see
  * tools/tests_arith_generate.py.
  *
- * This program only includes the field and scalar code. It needs neither the
- * group code nor the precomputed tables. */
+ * This program only includes the field, scalar and group code. It needs
+ * neither the precomputed tables nor the rest of the library. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,10 +19,13 @@
     #undef USE_EXTERNAL_DEFAULT_CALLBACKS
 #endif
 
+#include "../include/secp256k1.h"
+
 #include "util.h"
 #include "int128_impl.h"
 #include "field_impl.h"
 #include "scalar_impl.h"
+#include "group_impl.h"
 
 /* The length in bytes of a serialized field element or scalar. */
 #define ARITH_BYTES (SECP256K1_CURVE_BITS / 8)
@@ -52,6 +55,34 @@ struct arith_scalar_vector {
     const char *split_lo, *split_hi, *lambda_r1, *lambda_r2;
     int shift;
     const char *mul_shift;
+};
+
+/* Points are given in affine coordinates. The point at infinity has its flag
+ * set and zero coordinates. */
+struct arith_ge_vector {
+    const char *px, *py;
+    int pinf;
+    const char *qx, *qy;
+    int qinf;
+    /* p + q */
+    const char *sum_x, *sum_y;
+    int sum_inf;
+    /* 2 * p */
+    const char *dbl_x, *dbl_y;
+    int dbl_inf;
+    /* The x coordinate of lambda * p. */
+    const char *lam_x;
+    /* k * p */
+    const char *k;
+    const char *mul_x, *mul_y;
+    int mul_inf;
+    /* kg * G */
+    const char *kg;
+    const char *gen_x, *gen_y;
+    int gen_inf;
+    /* k * p + kg * G */
+    const char *lin_x, *lin_y;
+    int lin_inf;
 };
 
 #if SECP256K1_CURVE_BITS == 512
@@ -348,9 +379,139 @@ static void arith_test_scalar(const struct arith_scalar_vector *v) {
     arith_check_scalar(&r, v->a_mod);
 }
 
+static void arith_load_ge(secp256k1_ge *r, const char *x, const char *y, int inf) {
+    unsigned char bytes[ARITH_BYTES];
+    secp256k1_fe fx, fy;
+
+    if (inf) {
+        secp256k1_ge_set_infinity(r);
+        return;
+    }
+    arith_parse_hex(bytes, x);
+    CHECK(secp256k1_fe_set_b32_limit(&fx, bytes));
+    arith_parse_hex(bytes, y);
+    CHECK(secp256k1_fe_set_b32_limit(&fy, bytes));
+    secp256k1_ge_set_xy(r, &fx, &fy);
+    CHECK(secp256k1_ge_is_valid_var(r));
+}
+
+static void arith_check_gej(const secp256k1_gej *j, const secp256k1_ge *expected) {
+    secp256k1_gej t = *j;
+    secp256k1_ge got;
+
+    CHECK(secp256k1_gej_is_infinity(j) == secp256k1_ge_is_infinity(expected));
+    CHECK(secp256k1_gej_eq_ge_var(j, expected));
+    secp256k1_ge_set_gej_var(&got, &t);
+    CHECK(secp256k1_ge_eq_var(&got, expected));
+    if (!secp256k1_gej_is_infinity(j)) {
+        t = *j;
+        secp256k1_ge_set_gej(&got, &t);
+        CHECK(secp256k1_ge_eq_var(&got, expected));
+    }
+}
+
+static void arith_test_ge(const struct arith_ge_vector *v) {
+    unsigned char bytes[ARITH_BYTES], buf[2 * ARITH_BYTES], pub[1 + 2 * ARITH_BYTES];
+    secp256k1_ge p, q, sum, dbl, mul, t;
+    secp256k1_gej pj, qj, rj;
+    secp256k1_ge_storage s;
+    secp256k1_scalar k;
+    int i, overflow;
+
+    arith_load_ge(&p, v->px, v->py, v->pinf);
+    arith_load_ge(&q, v->qx, v->qy, v->qinf);
+    arith_load_ge(&sum, v->sum_x, v->sum_y, v->sum_inf);
+    arith_load_ge(&dbl, v->dbl_x, v->dbl_y, v->dbl_inf);
+    arith_load_ge(&mul, v->mul_x, v->mul_y, v->mul_inf);
+    secp256k1_gej_set_ge(&pj, &p);
+    secp256k1_gej_set_ge(&qj, &q);
+
+    /* Addition. */
+    secp256k1_gej_add_var(&rj, &pj, &qj, NULL);
+    arith_check_gej(&rj, &sum);
+    secp256k1_gej_add_var(&rj, &qj, &pj, NULL);
+    arith_check_gej(&rj, &sum);
+    secp256k1_gej_add_ge_var(&rj, &pj, &q, NULL);
+    arith_check_gej(&rj, &sum);
+    if (!v->qinf) {
+        secp256k1_gej_add_ge(&rj, &pj, &q);
+        arith_check_gej(&rj, &sum);
+    }
+
+    /* Doubling and negation. */
+    secp256k1_gej_double_var(&rj, &pj, NULL);
+    arith_check_gej(&rj, &dbl);
+    rj = pj;
+    secp256k1_gej_add_var(&rj, &rj, &pj, NULL);
+    arith_check_gej(&rj, &dbl);
+    if (!v->pinf) {
+        secp256k1_gej_double(&rj, &pj);
+        arith_check_gej(&rj, &dbl);
+    }
+    secp256k1_ge_neg(&t, &p);
+    secp256k1_gej_add_ge_var(&rj, &pj, &t, NULL);
+    CHECK(secp256k1_gej_is_infinity(&rj));
+
+    /* Multiplication by k, with one doubling and at most one addition per bit. */
+    arith_parse_hex(bytes, v->k);
+    secp256k1_scalar_set_b32(&k, bytes, &overflow);
+    CHECK(!overflow);
+    secp256k1_gej_set_infinity(&rj);
+    for (i = SECP256K1_CURVE_BITS - 1; i >= 0; i--) {
+        secp256k1_gej_double_var(&rj, &rj, NULL);
+        if (secp256k1_scalar_get_bits_var(&k, (unsigned int)i, 1)) {
+            secp256k1_gej_add_ge_var(&rj, &rj, &p, NULL);
+        }
+    }
+    arith_check_gej(&rj, &mul);
+
+    /* Conversions. */
+    secp256k1_ge_to_bytes_ext(buf, &p);
+    secp256k1_ge_from_bytes_ext(&t, buf);
+    CHECK(secp256k1_ge_eq_var(&t, &p));
+    if (!v->pinf) {
+        /* The endomorphism keeps y and changes x. */
+        secp256k1_ge_mul_lambda(&t, &p);
+        arith_check_fe(&t.x, v->lam_x);
+        arith_check_fe(&t.y, v->py);
+        CHECK(secp256k1_ge_is_valid_var(&t));
+
+        /* Recover y from x and the parity of y. */
+        arith_parse_hex(bytes, v->py);
+        CHECK(secp256k1_ge_x_on_curve_var(&p.x));
+        CHECK(secp256k1_ge_set_xo_var(&t, &p.x, bytes[ARITH_BYTES - 1] & 1));
+        CHECK(secp256k1_ge_eq_var(&t, &p));
+
+        secp256k1_ge_to_storage(&s, &p);
+        secp256k1_ge_from_storage(&t, &s);
+        CHECK(secp256k1_ge_eq_var(&t, &p));
+        secp256k1_ge_to_bytes(buf, &p);
+        secp256k1_ge_from_bytes(&t, buf);
+        CHECK(secp256k1_ge_eq_var(&t, &p));
+
+        /* Compressed and uncompressed serialization. */
+        t = p;
+        secp256k1_ge_serialize33(&t, pub);
+        CHECK(pub[0] == (SECP256K1_TAG_PUBKEY_EVEN | (bytes[ARITH_BYTES - 1] & 1)));
+        arith_parse_hex(bytes, v->px);
+        CHECK(memcmp(&pub[1], bytes, ARITH_BYTES) == 0);
+        CHECK(secp256k1_ge_parse33(&t, pub));
+        CHECK(secp256k1_ge_eq_var(&t, &p));
+        t = p;
+        secp256k1_ge_serialize65(&t, pub);
+        CHECK(pub[0] == SECP256K1_TAG_PUBKEY_UNCOMPRESSED);
+        CHECK(memcmp(&pub[1], bytes, ARITH_BYTES) == 0);
+        arith_parse_hex(bytes, v->py);
+        CHECK(memcmp(&pub[1 + ARITH_BYTES], bytes, ARITH_BYTES) == 0);
+        CHECK(secp256k1_ge_parse65(&t, pub));
+        CHECK(secp256k1_ge_eq_var(&t, &p));
+    }
+}
+
 int main(void) {
     const size_t n_fe = sizeof(arith_fe_vectors) / sizeof(arith_fe_vectors[0]);
     const size_t n_scalar = sizeof(arith_scalar_vectors) / sizeof(arith_scalar_vectors[0]);
+    const size_t n_ge = sizeof(arith_ge_vectors) / sizeof(arith_ge_vectors[0]);
     size_t i;
 
     for (i = 0; i < n_fe; i++) {
@@ -359,6 +520,9 @@ int main(void) {
     for (i = 0; i < n_scalar; i++) {
         arith_test_scalar(&arith_scalar_vectors[i]);
     }
-    printf("%lu field vectors and %lu scalar vectors passed\n", (unsigned long)n_fe, (unsigned long)n_scalar);
+    for (i = 0; i < n_ge; i++) {
+        arith_test_ge(&arith_ge_vectors[i]);
+    }
+    printf("%lu field, %lu scalar and %lu group vectors passed\n", (unsigned long)n_fe, (unsigned long)n_scalar, (unsigned long)n_ge);
     return EXIT_SUCCESS;
 }
