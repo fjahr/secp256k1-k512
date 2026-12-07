@@ -34,7 +34,11 @@
 
 #include "modinv32_impl.h"
 #ifdef SECP256K1_WIDEMUL_INT128
+#if SECP256K1_CURVE_BITS == 512
+#include "modinv64_9x62_impl.h"
+#else
 #include "modinv64_impl.h"
+#endif
 #include "int128_impl.h"
 #endif
 
