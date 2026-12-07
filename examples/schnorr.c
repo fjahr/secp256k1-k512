@@ -22,11 +22,11 @@ int main(void) {
     unsigned char msg[] = {'H', 'e', 'l', 'l', 'o', ' ', 'W', 'o', 'r', 'l', 'd', '!'};
     unsigned char msg_hash[32];
     unsigned char tag[] = {'m', 'y', '_', 'f', 'a', 'n', 'c', 'y', '_', 'p', 'r', 'o', 't', 'o', 'c', 'o', 'l'};
-    unsigned char seckey[32];
+    unsigned char seckey[SECP256K1_CURVE_BITS / 8];
     unsigned char randomize[32];
-    unsigned char auxiliary_rand[32];
-    unsigned char serialized_pubkey[32];
-    unsigned char signature[64];
+    unsigned char auxiliary_rand[SECP256K1_CURVE_BITS / 8];
+    unsigned char serialized_pubkey[SECP256K1_CURVE_BITS / 8];
+    unsigned char signature[SECP256K1_CURVE_BITS / 4];
     int is_signature_valid, is_signature_valid2;
     int return_val;
     secp256k1_xonly_pubkey pubkey;
@@ -119,7 +119,7 @@ int main(void) {
     assert(return_val);
 
     /* Verify a signature. This will return 1 if it's valid and 0 if it's not. */
-    is_signature_valid = secp256k1_schnorrsig_verify(ctx, signature, msg_hash, 32, &pubkey);
+    is_signature_valid = secp256k1_schnorrsig_verify(ctx, signature, msg_hash, sizeof(msg_hash), &pubkey);
 
 
     printf("Is the signature valid? %s\n", is_signature_valid ? "true" : "false");
@@ -139,7 +139,7 @@ int main(void) {
        context secp256k1_context_static. See its description in
        include/secp256k1.h for details. */
     is_signature_valid2 = secp256k1_schnorrsig_verify(secp256k1_context_static,
-                                                      signature, msg_hash, 32, &pubkey);
+                                                      signature, msg_hash, sizeof(msg_hash), &pubkey);
     assert(is_signature_valid2 == is_signature_valid);
 
     /* It's best practice to try to clear secrets from memory after using them.

@@ -28,10 +28,10 @@ int main(void) {
         0x61, 0x2B, 0x1F, 0xCE, 0x77, 0xC8, 0x69, 0x34,
         0x5B, 0xFC, 0x94, 0xC7, 0x58, 0x94, 0xED, 0xD3,
     };
-    unsigned char seckey[32];
+    unsigned char seckey[SECP256K1_CURVE_BITS / 8];
     unsigned char randomize[32];
-    unsigned char compressed_pubkey[33];
-    unsigned char serialized_signature[64];
+    unsigned char compressed_pubkey[SECP256K1_CURVE_BITS / 8 + 1];
+    unsigned char serialized_signature[SECP256K1_CURVE_BITS / 4];
     size_t len;
     int is_signature_valid, is_signature_valid2;
     int return_val;
