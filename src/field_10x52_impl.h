@@ -257,12 +257,12 @@ static int secp256k1_fe_impl_normalizes_to_zero_var(const secp256k1_fe *r) {
 
 SECP256K1_INLINE static void secp256k1_fe_impl_set_int_unchecked(secp256k1_fe *r, int a) {
     r->n[0] = a;
-    r->n[1] = r->n[2] = r->n[3] = r->n[4] = 0;
+    r->n[1] = r->n[2] = r->n[3] = r->n[4] = r->n[5] = r->n[6] = r->n[7] = r->n[8] = r->n[9] = 0;
 }
 
 SECP256K1_INLINE static int secp256k1_fe_impl_is_zero(const secp256k1_fe *a) {
     const uint64_t *t = a->n;
-    return (t[0] | t[1] | t[2] | t[3] | t[4]) == 0;
+    return (t[0] | t[1] | t[2] | t[3] | t[4] | t[5] | t[6] | t[7] | t[8] | t[9]) == 0;
 }
 
 SECP256K1_INLINE static int secp256k1_fe_impl_is_odd(const secp256k1_fe *a) {
@@ -271,7 +271,7 @@ SECP256K1_INLINE static int secp256k1_fe_impl_is_odd(const secp256k1_fe *a) {
 
 static int secp256k1_fe_impl_cmp_var(const secp256k1_fe *a, const secp256k1_fe *b) {
     int i;
-    for (i = 4; i >= 0; i--) {
+    for (i = 9; i >= 0; i--) {
         if (a->n[i] > b->n[i]) {
             return 1;
         }
@@ -321,7 +321,7 @@ static void secp256k1_fe_impl_set_b32_mod(secp256k1_fe *r, const unsigned char *
 
 static int secp256k1_fe_impl_set_b32_limit(secp256k1_fe *r, const unsigned char *a) {
     secp256k1_fe_impl_set_b32_mod(r, a);
-    return !((r->n[4] == 0x0FFFFFFFFFFFFULL) & ((r->n[3] & r->n[2] & r->n[1]) == 0xFFFFFFFFFFFFFULL) & (r->n[0] >= 0xFFFFEFFFFFC2FULL));
+    return !((r->n[9] == 0x00FFFFFFFFFFFULL) & ((r->n[8] & r->n[7] & r->n[6] & r->n[5] & r->n[4] & r->n[3] & r->n[2] & r->n[1]) == 0xFFFFFFFFFFFFFULL) & (r->n[0] >= 0xFFFFFED44CBC3ULL));
 }
 
 /** Convert a field element to a 32-byte big endian value. Requires the input to be normalized */
@@ -334,17 +334,22 @@ static void secp256k1_fe_impl_get_b32(unsigned char *r, const secp256k1_fe *a) {
 
 SECP256K1_INLINE static void secp256k1_fe_impl_negate_unchecked(secp256k1_fe *r, const secp256k1_fe *a, int m) {
     /* For all legal values of m (0..31), the following properties hold: */
-    VERIFY_CHECK(0xFFFFEFFFFFC2FULL * 2 * (m + 1) >= 0xFFFFFFFFFFFFFULL * 2 * m);
+    VERIFY_CHECK(0xFFFFFED44CBC3ULL * 2 * (m + 1) >= 0xFFFFFFFFFFFFFULL * 2 * m);
     VERIFY_CHECK(0xFFFFFFFFFFFFFULL * 2 * (m + 1) >= 0xFFFFFFFFFFFFFULL * 2 * m);
-    VERIFY_CHECK(0x0FFFFFFFFFFFFULL * 2 * (m + 1) >= 0x0FFFFFFFFFFFFULL * 2 * m);
+    VERIFY_CHECK(0x00FFFFFFFFFFFULL * 2 * (m + 1) >= 0x00FFFFFFFFFFFULL * 2 * m);
 
     /* Due to the properties above, the left hand in the subtractions below is never less than
      * the right hand. */
-    r->n[0] = 0xFFFFEFFFFFC2FULL * 2 * (m + 1) - a->n[0];
+    r->n[0] = 0xFFFFFED44CBC3ULL * 2 * (m + 1) - a->n[0];
     r->n[1] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[1];
     r->n[2] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[2];
     r->n[3] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[3];
-    r->n[4] = 0x0FFFFFFFFFFFFULL * 2 * (m + 1) - a->n[4];
+    r->n[4] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[4];
+    r->n[5] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[5];
+    r->n[6] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[6];
+    r->n[7] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[7];
+    r->n[8] = 0xFFFFFFFFFFFFFULL * 2 * (m + 1) - a->n[8];
+    r->n[9] = 0x00FFFFFFFFFFFULL * 2 * (m + 1) - a->n[9];
 }
 
 SECP256K1_INLINE static void secp256k1_fe_impl_mul_int_unchecked(secp256k1_fe *r, int a) {
@@ -353,6 +358,11 @@ SECP256K1_INLINE static void secp256k1_fe_impl_mul_int_unchecked(secp256k1_fe *r
     r->n[2] *= a;
     r->n[3] *= a;
     r->n[4] *= a;
+    r->n[5] *= a;
+    r->n[6] *= a;
+    r->n[7] *= a;
+    r->n[8] *= a;
+    r->n[9] *= a;
 }
 
 SECP256K1_INLINE static void secp256k1_fe_impl_add_int(secp256k1_fe *r, int a) {
@@ -365,6 +375,11 @@ SECP256K1_INLINE static void secp256k1_fe_impl_add(secp256k1_fe *r, const secp25
     r->n[2] += a->n[2];
     r->n[3] += a->n[3];
     r->n[4] += a->n[4];
+    r->n[5] += a->n[5];
+    r->n[6] += a->n[6];
+    r->n[7] += a->n[7];
+    r->n[8] += a->n[8];
+    r->n[9] += a->n[9];
 }
 
 SECP256K1_FORCE_INLINE static void secp256k1_fe_impl_mul(secp256k1_fe *r, const secp256k1_fe *a, const secp256k1_fe * SECP256K1_RESTRICT b) {
@@ -387,10 +402,16 @@ SECP256K1_INLINE static void secp256k1_fe_impl_cmov(secp256k1_fe *r, const secp2
     r->n[2] = (r->n[2] & mask0) | (a->n[2] & mask1);
     r->n[3] = (r->n[3] & mask0) | (a->n[3] & mask1);
     r->n[4] = (r->n[4] & mask0) | (a->n[4] & mask1);
+    r->n[5] = (r->n[5] & mask0) | (a->n[5] & mask1);
+    r->n[6] = (r->n[6] & mask0) | (a->n[6] & mask1);
+    r->n[7] = (r->n[7] & mask0) | (a->n[7] & mask1);
+    r->n[8] = (r->n[8] & mask0) | (a->n[8] & mask1);
+    r->n[9] = (r->n[9] & mask0) | (a->n[9] & mask1);
 }
 
 static SECP256K1_INLINE void secp256k1_fe_impl_half(secp256k1_fe *r) {
-    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
+    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4],
+             t5 = r->n[5], t6 = r->n[6], t7 = r->n[7], t8 = r->n[8], t9 = r->n[9];
     uint64_t one = (uint64_t)1;
     uint64_t mask = -(t0 & one) >> 12;
 
@@ -398,42 +419,52 @@ static SECP256K1_INLINE void secp256k1_fe_impl_half(secp256k1_fe *r) {
      *
      * Let m = r->magnitude
      *     C = 0xFFFFFFFFFFFFFULL * 2
-     *     D = 0x0FFFFFFFFFFFFULL * 2
+     *     D = 0x00FFFFFFFFFFFULL * 2
      *
-     * Initial bounds: t0..t3 <= C * m
-     *                     t4 <= D * m
+     * Initial bounds: t0..t8 <= C * m
+     *                     t9 <= D * m
      */
 
-    t0 += 0xFFFFEFFFFFC2FULL & mask;
+    t0 += 0xFFFFFED44CBC3ULL & mask;
     t1 += mask;
     t2 += mask;
     t3 += mask;
-    t4 += mask >> 4;
+    t4 += mask;
+    t5 += mask;
+    t6 += mask;
+    t7 += mask;
+    t8 += mask;
+    t9 += mask >> 8;
 
     VERIFY_CHECK((t0 & one) == 0);
 
-    /* t0..t3: added <= C/2
-     *     t4: added <= D/2
+    /* t0..t8: added <= C/2
+     *     t9: added <= D/2
      *
-     * Current bounds: t0..t3 <= C * (m + 1/2)
-     *                     t4 <= D * (m + 1/2)
+     * Current bounds: t0..t8 <= C * (m + 1/2)
+     *                     t9 <= D * (m + 1/2)
      */
 
     r->n[0] = (t0 >> 1) + ((t1 & one) << 51);
     r->n[1] = (t1 >> 1) + ((t2 & one) << 51);
     r->n[2] = (t2 >> 1) + ((t3 & one) << 51);
     r->n[3] = (t3 >> 1) + ((t4 & one) << 51);
-    r->n[4] = (t4 >> 1);
+    r->n[4] = (t4 >> 1) + ((t5 & one) << 51);
+    r->n[5] = (t5 >> 1) + ((t6 & one) << 51);
+    r->n[6] = (t6 >> 1) + ((t7 & one) << 51);
+    r->n[7] = (t7 >> 1) + ((t8 & one) << 51);
+    r->n[8] = (t8 >> 1) + ((t9 & one) << 51);
+    r->n[9] = (t9 >> 1);
 
-    /* t0..t3: shifted right and added <= C/4 + 1/2
-     *     t4: shifted right
+    /* t0..t8: shifted right and added <= C/4 + 1/2
+     *     t9: shifted right
      *
-     * Current bounds: t0..t3 <= C * (m/2 + 1/2)
-     *                     t4 <= D * (m/2 + 1/4)
+     * Current bounds: t0..t8 <= C * (m/2 + 1/2)
+     *                     t9 <= D * (m/2 + 1/4)
      *
      * Therefore the output magnitude (M) has to be set such that:
-     *     t0..t3: C * M >= C * (m/2 + 1/2)
-     *         t4: D * M >= D * (m/2 + 1/4)
+     *     t0..t8: C * M >= C * (m/2 + 1/2)
+     *         t9: D * M >= D * (m/2 + 1/4)
      *
      * It suffices for all limbs that, for any input magnitude m:
      *     M >= m/2 + 1/2
