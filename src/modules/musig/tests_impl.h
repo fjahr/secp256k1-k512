@@ -23,7 +23,9 @@
 #include "../../testutil.h"
 #include "../../unit_test.h"
 
+#if SECP256K1_CURVE_BITS == 256
 #include "vectors.h"
+#endif
 
 static int create_keypair_and_pk(secp256k1_keypair *keypair, secp256k1_pubkey *pk, const unsigned char *sk) {
     int ret;
@@ -572,6 +574,7 @@ static void musig_nonce_test(void) {
     }
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /* Checks that the initialized tagged hashes have the expected
  * state. */
 static void sha256_tag_test(void) {
@@ -698,6 +701,7 @@ static void musig_ctx_sha256(void) {
 
     secp256k1_context_destroy(ctx);
 }
+#endif
 
 /* Attempts to create a signature for the aggregate public key using given secret
  * keys and keyagg_cache. */
@@ -797,6 +801,7 @@ static void musig_tweak_test_internal(void) {
     }
 }
 
+#if SECP256K1_CURVE_BITS == 256
 int musig_vectors_keyagg_and_tweak(enum MUSIG_ERROR *error,
                                    secp256k1_musig_keyagg_cache *keyagg_cache,
                                    unsigned char *agg_pk_ser,
@@ -1228,6 +1233,7 @@ static void musig_test_static_nonce_gen_counter(void) {
     CHECK(secp256k1_musig_pubnonce_serialize(CTX, pubnonce66, &pubnonce) == 1);
     CHECK(memcmp(pubnonce66, expected_pubnonce, sizeof(pubnonce66)) == 0);
 }
+#endif
 
 /* Checks that nonce_gen_counter matches nonce_gen */
 static void musig_nonce_gen_counter_test(void) {
@@ -1262,8 +1268,11 @@ static const struct tf_test_entry tests_musig[] = {
     CASE1(musig_api_tests),
     CASE1(musig_nonce_test),
     CASE1(musig_tweak_test),
+#if SECP256K1_CURVE_BITS == 256
     CASE1(sha256_tag_test),
     CASE1(musig_ctx_sha256),
+#endif
+#if SECP256K1_CURVE_BITS == 256
     CASE1(musig_test_vectors_keyagg),
     CASE1(musig_test_vectors_noncegen),
     CASE1(musig_test_vectors_nonceagg),
@@ -1271,6 +1280,7 @@ static const struct tf_test_entry tests_musig[] = {
     CASE1(musig_test_vectors_tweak),
     CASE1(musig_test_vectors_sigagg),
     CASE1(musig_test_static_nonce_gen_counter),
+#endif
     CASE1(musig_nonce_gen_counter_test),
 };
 
