@@ -29,6 +29,7 @@
 #include "hash_impl.h"
 #include "scratch_impl.h"
 #include "ecmult_impl.h"
+#include "ecmult_const_impl.h"
 #include "ecmult_gen_impl.h"
 
 /* The length in bytes of a serialized field element or scalar. */
@@ -482,6 +483,13 @@ static void arith_test_ge(const struct arith_ge_vector *v, const secp256k1_ecmul
     if (!secp256k1_scalar_is_zero(&kg)) {
         secp256k1_ecmult_gen_gej(ecmult_gen_ctx, &rj, &kg);
         arith_check_gej(&rj, &gen);
+    }
+    secp256k1_ecmult_const_gej(&rj, &p, &k);
+    arith_check_gej(&rj, &mul);
+    if (!v->pinf && !secp256k1_scalar_is_zero(&k)) {
+        secp256k1_fe x;
+        CHECK(secp256k1_ecmult_const_xonly(&x, &p.x, NULL, &k, 0));
+        arith_check_fe(&x, v->mul_x);
     }
 
     /* Conversions. */
