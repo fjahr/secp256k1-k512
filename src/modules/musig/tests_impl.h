@@ -39,21 +39,21 @@ static int create_keypair_and_pk(secp256k1_keypair *keypair, secp256k1_pubkey *p
 /* Just a simple (non-tweaked) 2-of-2 MuSig aggregate, sign, verify
  * test. */
 static void musig_simple_test_internal(void) {
-    unsigned char sk[2][32];
+    unsigned char sk[2][SECP256K1_SCALAR_BYTES];
     secp256k1_keypair keypair[2];
     secp256k1_musig_pubnonce pubnonce[2];
     const secp256k1_musig_pubnonce *pubnonce_ptr[2];
     secp256k1_musig_aggnonce aggnonce;
-    unsigned char msg[32];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
     secp256k1_xonly_pubkey agg_pk;
     secp256k1_musig_keyagg_cache keyagg_cache;
-    unsigned char session_secrand[2][32];
+    unsigned char session_secrand[2][SECP256K1_SCALAR_BYTES];
     secp256k1_musig_secnonce secnonce[2];
     secp256k1_pubkey pk[2];
     const secp256k1_pubkey *pk_ptr[2];
     secp256k1_musig_partial_sig partial_sig[2];
     const secp256k1_musig_partial_sig *partial_sig_ptr[2];
-    unsigned char final_sig[64];
+    unsigned char final_sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
     secp256k1_musig_session session;
     int i;
 
@@ -125,28 +125,28 @@ static void musig_api_tests(void) {
     const secp256k1_musig_partial_sig *partial_sig_ptr[2];
     secp256k1_musig_partial_sig invalid_partial_sig;
     const secp256k1_musig_partial_sig *invalid_partial_sig_ptr[2];
-    unsigned char pre_sig[64];
-    unsigned char buf[32];
-    unsigned char sk[2][32];
+    unsigned char pre_sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
+    unsigned char buf[SECP256K1_SCALAR_BYTES];
+    unsigned char sk[2][SECP256K1_SCALAR_BYTES];
     secp256k1_keypair keypair[2];
     secp256k1_keypair invalid_keypair;
-    unsigned char max64[64];
-    unsigned char zeros132[132] = { 0 };
-    unsigned char session_secrand[2][32];
+    unsigned char max64[2 * SECP256K1_SCALAR_BYTES];
+    unsigned char zeros132[sizeof(secp256k1_musig_secnonce)] = { 0 };
+    unsigned char session_secrand[2][SECP256K1_SCALAR_BYTES];
     unsigned char nonrepeating_cnt = 0;
     secp256k1_musig_secnonce secnonce[2];
     secp256k1_musig_secnonce secnonce_tmp;
     secp256k1_musig_secnonce invalid_secnonce;
     secp256k1_musig_pubnonce pubnonce[2];
     const secp256k1_musig_pubnonce *pubnonce_ptr[2];
-    unsigned char pubnonce_ser[66];
+    unsigned char pubnonce_ser[2 * (SECP256K1_FE_BYTES + 1)];
     secp256k1_musig_pubnonce inf_pubnonce[2];
     const secp256k1_musig_pubnonce *inf_pubnonce_ptr[2];
     secp256k1_musig_pubnonce invalid_pubnonce;
     const secp256k1_musig_pubnonce *invalid_pubnonce_ptr[1];
     secp256k1_musig_aggnonce aggnonce;
-    unsigned char aggnonce_ser[66];
-    unsigned char msg[32];
+    unsigned char aggnonce_ser[2 * (SECP256K1_FE_BYTES + 1)];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
     secp256k1_xonly_pubkey agg_pk;
     secp256k1_pubkey full_agg_pk;
     secp256k1_musig_keyagg_cache keyagg_cache;
@@ -158,7 +158,7 @@ static void musig_api_tests(void) {
     secp256k1_pubkey invalid_pk;
     const secp256k1_pubkey *invalid_pk_ptr2[2];
     const secp256k1_pubkey *invalid_pk_ptr3[3];
-    unsigned char tweak[32];
+    unsigned char tweak[SECP256K1_SCALAR_BYTES];
     int i;
 
     /** setup **/
@@ -429,7 +429,7 @@ static void musig_api_tests(void) {
     CHECK_ILLEGAL(CTX, secp256k1_musig_partial_sign(CTX, &partial_sig[0], &secnonce_tmp, &invalid_keypair, &keyagg_cache, &session));
     memcpy(&secnonce_tmp, &secnonce[0], sizeof(secnonce_tmp));
     {
-        unsigned char sk_tmp[32];
+        unsigned char sk_tmp[SECP256K1_SCALAR_BYTES];
         secp256k1_keypair keypair_tmp;
         testrand256(sk_tmp);
         CHECK(secp256k1_keypair_create(CTX, &keypair_tmp, sk_tmp));
@@ -518,12 +518,12 @@ static void musig_nonce_bitflip(const secp256k1_hash_ctx *hash_ctx, unsigned cha
 
 static void musig_nonce_test(void) {
     unsigned char *args[6];
-    unsigned char session_secrand[32];
-    unsigned char sk[32];
-    unsigned char pk[33];
-    unsigned char msg[32];
-    unsigned char agg_pk[32];
-    unsigned char extra_input[32];
+    unsigned char session_secrand[SECP256K1_SCALAR_BYTES];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
+    unsigned char pk[SECP256K1_FE_BYTES + 1];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
+    unsigned char agg_pk[SECP256K1_FE_BYTES];
+    unsigned char extra_input[SECP256K1_SCALAR_BYTES];
     int i, j;
     secp256k1_scalar k[6][2];
 
@@ -703,8 +703,8 @@ static void musig_ctx_sha256(void) {
  * keys and keyagg_cache. */
 static void musig_tweak_test_helper(const secp256k1_xonly_pubkey* agg_pk, const unsigned char *sk0, const unsigned char *sk1, secp256k1_musig_keyagg_cache *keyagg_cache) {
     secp256k1_pubkey pk[2];
-    unsigned char session_secrand[2][32];
-    unsigned char msg[32];
+    unsigned char session_secrand[2][SECP256K1_SCALAR_BYTES];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
     secp256k1_musig_secnonce secnonce[2];
     secp256k1_musig_pubnonce pubnonce[2];
     const secp256k1_musig_pubnonce *pubnonce_ptr[2];
@@ -713,7 +713,7 @@ static void musig_tweak_test_helper(const secp256k1_xonly_pubkey* agg_pk, const 
     secp256k1_musig_session session;
     secp256k1_musig_partial_sig partial_sig[2];
     const secp256k1_musig_partial_sig *partial_sig_ptr[2];
-    unsigned char final_sig[64];
+    unsigned char final_sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
     int i;
 
     for (i = 0; i < 2; i++) {
@@ -745,7 +745,7 @@ static void musig_tweak_test_helper(const secp256k1_xonly_pubkey* agg_pk, const 
 /* Create aggregate public key P[0], tweak multiple times (using xonly and
  * plain tweaking) and test signing. */
 static void musig_tweak_test_internal(void) {
-    unsigned char sk[2][32];
+    unsigned char sk[2][SECP256K1_SCALAR_BYTES];
     secp256k1_pubkey pk[2];
     const secp256k1_pubkey *pk_ptr[2];
     secp256k1_musig_keyagg_cache keyagg_cache;
@@ -770,7 +770,7 @@ static void musig_tweak_test_internal(void) {
      * point to have an even X-coordinate ("xonly-tweaking").
      * Otherwise, the function f is the identity function. */
     for (i = 1; i <= N_TWEAKS; i++) {
-        unsigned char tweak[32];
+        unsigned char tweak[SECP256K1_SCALAR_BYTES];
         int P_parity;
         int xonly = testrand_bits(1);
 
@@ -784,7 +784,7 @@ static void musig_tweak_test_internal(void) {
         /* Check that musig_pubkey_tweak_add produces same result as
          * xonly_pubkey_tweak_add or ec_pubkey_tweak_add. */
         if (xonly) {
-            unsigned char P_serialized[32];
+            unsigned char P_serialized[SECP256K1_FE_BYTES];
             CHECK(secp256k1_xonly_pubkey_serialize(CTX, P_serialized, &P_xonly[i]));
             CHECK(secp256k1_xonly_pubkey_tweak_add_check(CTX, P_serialized, P_parity, &P_xonly[i-1], tweak) == 1);
         } else {
@@ -1235,14 +1235,14 @@ static void musig_nonce_gen_counter_test(void) {
     secp256k1_musig_pubnonce pubnonce[2];
     secp256k1_keypair keypair;
     secp256k1_pubkey pk;
-    unsigned char sk[32];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
     int i;
 
     testrand256(sk);
     CHECK(create_keypair_and_pk(&keypair, &pk, sk));
 
     for (i = 0; i < COUNT; i++) {
-        unsigned char session_secrand32[32] = { 0 };
+        unsigned char session_secrand32[SECP256K1_SCALAR_BYTES] = { 0 };
         uint64_t nonrepeating_cnt = testrand64();
 
         secp256k1_write_be64(session_secrand32, nonrepeating_cnt);
