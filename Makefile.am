@@ -137,6 +137,23 @@ tests_LDFLAGS  = $(noverify_tests_LDFLAGS)
 endif
 endif
 
+if USE_TESTS
+TESTS += noverify_arith_tests
+noinst_PROGRAMS += noverify_arith_tests
+noverify_arith_tests_SOURCES = src/tests_arith.c
+noverify_arith_tests_CPPFLAGS = $(SECP_CONFIG_DEFINES)
+noverify_arith_tests_LDADD = $(COMMON_LIB)
+noverify_arith_tests_LDFLAGS = -static
+if !ENABLE_COVERAGE
+TESTS += arith_tests
+noinst_PROGRAMS += arith_tests
+arith_tests_SOURCES  = $(noverify_arith_tests_SOURCES)
+arith_tests_CPPFLAGS = $(noverify_arith_tests_CPPFLAGS) -DVERIFY
+arith_tests_LDADD    = $(noverify_arith_tests_LDADD)
+arith_tests_LDFLAGS  = $(noverify_arith_tests_LDFLAGS)
+endif
+endif
+
 if USE_CTIME_TESTS
 noinst_PROGRAMS += ctime_tests
 ctime_tests_SOURCES = src/ctime_tests.c

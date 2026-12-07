@@ -4,6 +4,8 @@ bench_internal
 noverify_tests
 tests
 exhaustive_tests
+arith_tests
+noverify_arith_tests
 precompute_ecmult_gen
 precompute_ecmult
 ctime_tests

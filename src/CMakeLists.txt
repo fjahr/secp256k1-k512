@@ -175,6 +175,18 @@ if(SECP256K1_BUILD_TESTS)
   unset(TEST_DEFINITIONS)
 endif()
 
+if(SECP256K1_BUILD_TESTS)
+  add_executable(noverify_arith_tests tests_arith.c)
+  target_link_libraries(noverify_arith_tests secp256k1_common secp256k1_asm)
+  add_test(NAME secp256k1.noverify_arith_tests COMMAND noverify_arith_tests)
+  if(NOT CMAKE_BUILD_TYPE STREQUAL "Coverage")
+    add_executable(arith_tests tests_arith.c)
+    target_link_libraries(arith_tests secp256k1_common secp256k1_asm)
+    target_compile_definitions(arith_tests PRIVATE VERIFY)
+    add_test(NAME secp256k1.arith_tests COMMAND arith_tests)
+  endif()
+endif()
+
 if(SECP256K1_BUILD_EXHAUSTIVE_TESTS)
   # Note: do not include secp256k1_precomputed in exhaustive_tests (it uses runtime-generated tables).
   add_executable(exhaustive_tests tests_exhaustive.c)
