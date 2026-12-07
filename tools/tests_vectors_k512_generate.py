@@ -500,6 +500,10 @@ def main():
     define("RECOVERY_SIGC_R", ["%d" % r], "The smallest x of a point, and the signature (%d, 1)." % r)
     define("RECOVERY_SIGC", byte_array(b64(r) + b64(1)))
 
+    # X-only public keys.
+    define("XONLY_CMP_PK1", byte_array(b64(x1)), "The x coordinates of CMP_PK1 and CMP_PK2.")
+    define("XONLY_CMP_PK2", byte_array(b64(x2)))
+
     # Modular inversion.
     def divsteps(modulus, x):
         """The number of divsteps, starting with delta = 1/2, after which g is zero."""
