@@ -30,7 +30,9 @@
 #include "unit_test.c"
 
 #include "../contrib/lax_der_parsing.c"
+#if SECP256K1_CURVE_BITS == 256
 #include "../contrib/lax_der_privatekey_parsing.c"
+#endif
 
 #include "modinv32_impl.h"
 #ifdef SECP256K1_WIDEMUL_INT128
@@ -2562,6 +2564,7 @@ static void run_scalar_tests(void) {
         }
     }
 
+#if SECP256K1_CURVE_BITS == 256
     {
         /* Static test vectors.
          * These were reduced from ~10^12 random vectors based on comparison-decision
@@ -3132,6 +3135,7 @@ static void run_scalar_tests(void) {
             CHECK(secp256k1_scalar_eq(&r2, &z));
         }
     }
+#endif
 }
 
 /***** FIELD TESTS *****/
@@ -3634,6 +3638,7 @@ static void test_inverse_field(secp256k1_fe* out, const secp256k1_fe* x, int var
 
 static void run_inverse_tests(void)
 {
+#if SECP256K1_CURVE_BITS == 256
     /* Fixed test cases for field inverses: pairs of (x, 1/x) mod p. */
     static const secp256k1_fe fe_cases[][2] = {
         /* 0 */
@@ -3825,11 +3830,13 @@ static void run_inverse_tests(void)
         {SECP256K1_SCALAR_CONST(0xfb5c2772, 0x5cb30e83, 0xe38264df, 0xe4e3ebf3, 0x392aa92e, 0xa68756a1, 0x51279ac5, 0xb50711a8),
          SECP256K1_SCALAR_CONST(0x000013af, 0x1105bfe7, 0xa6bbd7fb, 0x3d638f99, 0x3b266b02, 0x072fb8bc, 0x39251130, 0x2e0fd0ea)}
     };
+#endif
     int i, var, testrand;
     unsigned char b32[SECP256K1_FE_BYTES];
     secp256k1_fe x_fe;
     secp256k1_scalar x_scalar;
     memset(b32, 0, sizeof(b32));
+#if SECP256K1_CURVE_BITS == 256
     /* Test fixed test cases through test_inverse_{scalar,field}, both ways. */
     for (i = 0; (size_t)i < ARRAY_SIZE(fe_cases); ++i) {
         for (var = 0; var <= 1; ++var) {
@@ -3847,6 +3854,7 @@ static void run_inverse_tests(void)
             CHECK(secp256k1_scalar_eq(&x_scalar, &scalar_cases[i][0]));
         }
     }
+#endif
     /* Test inputs 0..999 and their respective negations. */
     for (i = 0; i < 1000; ++i) {
         b32[sizeof(b32) - 1] = i & 0xff;
@@ -6761,7 +6769,9 @@ static void test_ecdsa_end_to_end(void) {
     unsigned char extra[32] = {0x00};
     unsigned char privkey[SECP256K1_SCALAR_BYTES];
     unsigned char message[SECP256K1_SCALAR_BYTES];
+#if SECP256K1_CURVE_BITS == 256
     unsigned char privkey2[SECP256K1_SCALAR_BYTES];
+#endif
     secp256k1_ecdsa_signature signature[6];
     secp256k1_scalar r, s;
     unsigned char sig[2 * SECP256K1_SCALAR_BYTES + 10];
@@ -6770,8 +6780,10 @@ static void test_ecdsa_end_to_end(void) {
     size_t pubkeyclen = 2 * SECP256K1_FE_BYTES + 1;
     secp256k1_pubkey pubkey;
     secp256k1_pubkey pubkey_tmp;
+#if SECP256K1_CURVE_BITS == 256
     unsigned char seckey[300];
     size_t seckeylen = 300;
+#endif
 
     /* Generate a random key and message. */
     {
@@ -6798,10 +6810,12 @@ static void test_ecdsa_end_to_end(void) {
     CHECK(secp256k1_ec_pubkey_negate(CTX, &pubkey_tmp) == 1);
     CHECK(memcmp(&pubkey_tmp, &pubkey, sizeof(pubkey)) == 0);
 
+#if SECP256K1_CURVE_BITS == 256
     /* Verify private key import and export. */
     CHECK(ec_privkey_export_der(CTX, seckey, &seckeylen, privkey, testrand_bits(1) == 1));
     CHECK(ec_privkey_import_der(CTX, privkey2, seckey, seckeylen) == 1);
     CHECK(memcmp(privkey, privkey2, SECP256K1_SCALAR_BYTES) == 0);
+#endif
 
     /* Optionally tweak the keys using addition. */
     if (testrand_int(3) == 0) {
@@ -7105,6 +7119,7 @@ static void test_sort(void) {
     }
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /* Test vectors from BIP-MuSig2 */
 static void test_sort_vectors(void) {
     enum { N_PUBKEYS = 6 };
@@ -7149,11 +7164,14 @@ static void test_sort_vectors(void) {
         CHECK(memcmp(pks_ptr[i], sorted[i], sizeof(secp256k1_pubkey)) == 0);
     }
 }
+#endif
 
 static void run_pubkey_sort(void) {
     test_sort_api();
     test_sort();
+#if SECP256K1_CURVE_BITS == 256
     test_sort_vectors();
+#endif
 }
 
 
@@ -7922,6 +7940,7 @@ static void run_ecdsa_edge_cases(void) {
     }
 
 
+#if SECP256K1_CURVE_BITS == 256
     /* Privkey export where pubkey is the point at infinity. */
     {
         unsigned char privkey[300];
@@ -7931,8 +7950,10 @@ static void run_ecdsa_edge_cases(void) {
         outlen = 300;
         CHECK(!ec_privkey_export_der(CTX, privkey, &outlen, seckey, 1));
     }
+#endif
 }
 
+#if SECP256K1_CURVE_BITS == 256
 DEFINE_SHA256_TRANSFORM_PROBE(sha256_ecdsa)
 static void ecdsa_ctx_sha256(void) {
     /* Check ctx-provided SHA256 compression override takes effect */
@@ -7953,7 +7974,9 @@ static void ecdsa_ctx_sha256(void) {
 
     secp256k1_context_destroy(ctx);
 }
+#endif
 
+#if SECP256K1_CURVE_BITS == 256
 /** Wycheproof tests
 
 The tests check for known attacks (range checks in (r,s), arithmetic errors, malleability).
@@ -7992,6 +8015,7 @@ static void test_ecdsa_wycheproof(void) {
 static void run_ecdsa_wycheproof(void) {
     test_ecdsa_wycheproof();
 }
+#endif
 
 #ifdef ENABLE_MODULE_ECDH
 # include "modules/ecdh/tests_impl.h"
@@ -8328,8 +8352,12 @@ static const struct tf_test_entry tests_ecdsa[] = {
     CASE(ecdsa_sign_verify),
     CASE(ecdsa_end_to_end),
     CASE(ecdsa_edge_cases),
+#if SECP256K1_CURVE_BITS == 256
     CASE(ecdsa_wycheproof),
+#endif
+#if SECP256K1_CURVE_BITS == 256
     CASE1(ecdsa_ctx_sha256),
+#endif
 };
 
 static const struct tf_test_entry tests_utils[] = {
