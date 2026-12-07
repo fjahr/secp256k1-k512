@@ -30,6 +30,9 @@ static uint32_t testrand_int(uint32_t range);
 /** Generate a pseudorandom 32-byte array. */
 static void testrand256(unsigned char *b32);
 
+/** Generate a pseudorandom byte array. For 32 bytes this matches testrand256. */
+static void testrand_bytes(unsigned char *bytes, size_t len);
+
 /** Generate a pseudorandom 32-byte array with long sequences of zero and one bits. */
 static void testrand256_test(unsigned char *b32);
 

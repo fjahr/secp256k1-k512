@@ -98,6 +98,17 @@ static void testrand256(unsigned char *b32) {
     }
 }
 
+static void testrand_bytes(unsigned char *bytes, size_t len) {
+    size_t i;
+    uint64_t val = 0;
+    for (i = 0; i < len; ++i) {
+        if (i % 8 == 0) {
+            val = testrand64();
+        }
+        bytes[i] = val >> (8 * (i % 8));
+    }
+}
+
 static void testrand_bytes_test(unsigned char *bytes, size_t len) {
     size_t bits = 0;
     memset(bytes, 0, len);

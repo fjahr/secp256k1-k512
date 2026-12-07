@@ -120,6 +120,12 @@ static void run_xoshiro256pp_tests(void) {
             testrand256(buf32);
         }
         CHECK(memcmp(buf32, buf32_expected, sizeof(buf32)) == 0);
+        /* testrand_bytes gives the same stream as testrand256. */
+        testrand_seed(seed16);
+        for (i = 0; i < 17; i++) {
+            testrand_bytes(buf32, sizeof(buf32));
+        }
+        CHECK(memcmp(buf32, buf32_expected, sizeof(buf32)) == 0);
     }
 }
 
