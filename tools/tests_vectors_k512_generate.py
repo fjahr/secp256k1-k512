@@ -256,6 +256,67 @@ def musig_sign(seckeys, secrands, msg):
     return agg_x, pubnonces, aggnonce, [b64(s) for s in partials], sig, agg[1] & 1, big_r[1] & 1
 
 
+# sqrt(-3), chosen so that (-ELLSWIFT_C0 - 1)/2 is beta. See src/modules/ellswift/main_k512_impl.h.
+ELLSWIFT_C0 = (-2 * BETA - 1) % P
+assert ELLSWIFT_C0 * ELLSWIFT_C0 % P == P - 3
+
+
+def fe_sqrt(a):
+    r = pow(a, (P + 1) // 4, P)
+    return r if r * r % P == a % P else None
+
+
+def xswiftec(u, t):
+    """The ElligatorSwift map of BIP-324 over the field of the 512-bit curve.
+
+    Returns x and which of the three candidates it is.
+    """
+    if u == 0:
+        u = 1
+    if t == 0:
+        t = 1
+    if (u**3 + t**2 + B) % P == 0:
+        t = 2 * t % P
+    x_ = (u**3 + B - t**2) * pow(2 * t, -1, P) % P
+    y_ = (x_ + t) * pow(ELLSWIFT_C0 * u, -1, P) % P
+    candidates = ((u + 4 * y_**2) % P, (-x_ * pow(y_, -1, P) - u) * pow(2, -1, P) % P,
+                  (x_ * pow(y_, -1, P) - u) * pow(2, -1, P) % P)
+    for i, x in enumerate(candidates):
+        if lift_x(x) is not None:
+            return x, i
+    raise AssertionError
+
+
+def xswiftec_inv(x, u, case):
+    """The inverse of xswiftec from BIP-324. Returns t or None."""
+    if case & 2 == 0:
+        if lift_x((-x - u) % P) is not None:
+            return None
+        v = x
+        s = -(u**3 + B) * pow(u**2 + u * v + v**2, -1, P) % P
+    else:
+        s = (x - u) % P
+        if s == 0:
+            return None
+        r = fe_sqrt(-s * (4 * (u**3 + B) + 3 * s * u**2) % P)
+        if r is None:
+            return None
+        if case & 1 and r == 0:
+            return None
+        v = (-u + r * pow(s, -1, P)) * pow(2, -1, P) % P
+    w = fe_sqrt(s)
+    if w is None:
+        return None
+    half = pow(2, -1, P)
+    if case & 5 == 0:
+        return -w * (u * (1 - ELLSWIFT_C0) * half + v) % P
+    if case & 5 == 1:
+        return w * (u * (1 + ELLSWIFT_C0) * half + v) % P
+    if case & 5 == 4:
+        return w * (u * (1 - ELLSWIFT_C0) * half + v) % P
+    return -w * (u * (1 + ELLSWIFT_C0) * half + v) % P
+
+
 # Output helpers.
 
 def words(v):
@@ -731,6 +792,89 @@ def main():
         print("        " + rows(sig))
         print("    },")
     print("};")
+
+    # ElligatorSwift.
+    def fe_one_line(v):
+        w = ["0x%08x" % ((v >> (32 * i)) & 0xFFFFFFFF) for i in range(15, -1, -1)]
+        return "SECP256K1_FE_CONST16(" + ", ".join(w) + ")"
+
+    def bytes_one_line(data):
+        return "{" + ", ".join("0x%02x" % c for c in data) + "}"
+
+    inv_tests = []
+    bitmaps = {}
+    kinds = (0x00, 0x33, 0xcc, 0xff)
+
+    def inv_test(u, x):
+        encs = [xswiftec_inv(x, u, c) for c in range(8)]
+        for t in encs:
+            assert t is None or xswiftec(u, t)[0] == x
+        bitmap = sum(1 << c for c in range(8) if encs[c] is not None)
+        row = "    {0x%02x, %s, %s, {%s}}" % (bitmap, fe_one_line(u), fe_one_line(x),
+                                           ", ".join(fe_one_line(t or 0) for t in encs))
+        return bitmap, row
+
+    # A random pair has none, either half or all of the eight encodings. Take three of each kind.
+    while any(bitmaps.get(kind, 0) < 3 for kind in kinds):
+        bitmap, row = inv_test(rng.below(P - 1) + 1, rand_point()[0])
+        assert bitmap in kinds
+        if bitmaps.get(bitmap, 0) < 3:
+            bitmaps[bitmap] = bitmaps.get(bitmap, 0) + 1
+            inv_tests.append(row)
+    x = rand_point()[0]
+    inv_tests.append(inv_test(x, x)[1])
+    define("ELLSWIFT_INV_TESTS", ["{"] + [row + ("," if i + 1 < len(inv_tests) else "") for i, row in enumerate(inv_tests)] + ["}"],
+           "ElligatorSwift: pairs of u and x with the encodings t that the eight cases of the inverse map give. "
+           "A bit of the first number says whether its case has an encoding. The last entry has u = x.")
+
+    decode_inputs = [(0, 0), (0, rng.below(P)), (rng.below(P), 0), (P + 1, P + 2), (2**512 - 1, 2**512 - 1), (P, P)]
+    while True:
+        u = rng.below(P)
+        t = fe_sqrt(-(u**3 + B) % P)
+        if t:
+            decode_inputs.append((u, t))
+            break
+    branches = set()
+    while len(branches) < 3 or len(decode_inputs) < 16:
+        u, t = rng.below(P), rng.below(P)
+        branch = xswiftec(u, t)[1]
+        if len(decode_inputs) >= 16 and branch in branches:
+            continue
+        branches.add(branch)
+        decode_inputs.append((u, t))
+    decode_tests = []
+    for u, t in decode_inputs:
+        x, _ = xswiftec(u % P, t % P)
+        decode_tests.append("    {%s, %s, %d}" % (bytes_one_line(b64(u) + b64(t)), fe_one_line(x), (t % P) & 1))
+    define("ELLSWIFT_DECODE_TESTS", ["{"] + [row + ("," if i + 1 < len(decode_tests) else "") for i, row in enumerate(decode_tests)] + ["}"],
+           "ElligatorSwift: encodings u || t with the x they decode to and the parity of y, which is the parity of t mod p. "
+           "The first entries have zeros, values that are not below p, and u^3 + t^2 + 7 = 0. The rest reach all three candidates of the map.")
+
+    def ellswift_encode(pt):
+        while True:
+            u, case = rng.below(P - 1) + 1, rng.bits(3)
+            t = xswiftec_inv(pt[0], u, case)
+            if t is not None:
+                if (t ^ pt[1]) & 1:
+                    t = P - t
+                return b64(u) + b64(t)
+
+    tag = hashlib.sha256(b"bip324_ellswift_xonly_ecdh").digest()
+    xdh_tests = []
+    for i in range(6):
+        ours, theirs = rand_scalar(), rand_scalar()
+        ell_ours, ell_theirs = ellswift_encode(MUL_G(ours)), ellswift_encode(MUL_G(theirs))
+        their_x = xswiftec(int.from_bytes(ell_theirs[:NBYTES], "big"), int.from_bytes(ell_theirs[NBYTES:], "big"))[0]
+        assert their_x == MUL_G(theirs)[0]
+        shared_x = mul(ours, lift_x(their_x))[0]
+        initiating = i & 1
+        ell_a, ell_b = (ell_ours, ell_theirs) if initiating else (ell_theirs, ell_ours)
+        secret = hashlib.sha256(tag + tag + ell_a + ell_b + b64(shared_x)).digest()
+        xdh_tests.append("    {%s, %s, %s, %d, %s}" % (bytes_one_line(b64(ours)), bytes_one_line(ell_ours), bytes_one_line(ell_theirs),
+                                                    initiating, bytes_one_line(secret)))
+    define("ELLSWIFT_XDH_TESTS", ["{"] + [row + ("," if i + 1 < len(xdh_tests) else "") for i, row in enumerate(xdh_tests)] + ["}"],
+           "ElligatorSwift: a secret key, the encodings of both public keys, who initiates, and the shared secret "
+           "of secp256k1_ellswift_xdh_hash_function_bip324.")
 
     # Modular inversion.
     def divsteps(modulus, x):
