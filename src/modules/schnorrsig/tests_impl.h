@@ -54,9 +54,9 @@ static void run_nonce_function_bip340_tests(void) {
     test_sha256_tag_midstate(hash_ctx, &sha_optimized, aux_tag, sizeof(aux_tag));
 
     testrand256(msg);
-    testrand256(key);
-    testrand256(pk);
-    testrand256(aux_rand);
+    testrand_bytes(key, sizeof(key));
+    testrand_bytes(pk, sizeof(pk));
+    testrand_bytes(aux_rand, sizeof(aux_rand));
 
     /* Check that a bitflip in an argument results in different nonces. */
     args[0] = msg;
@@ -119,10 +119,10 @@ static void test_schnorrsig_api(void) {
     secp256k1_schnorrsig_extraparams extraparams = SECP256K1_SCHNORRSIG_EXTRAPARAMS_INIT;
     secp256k1_schnorrsig_extraparams invalid_extraparams = {{ 0 }, NULL, NULL};
 
-    testrand256(sk1);
-    testrand256(sk2);
-    testrand256(sk3);
-    testrand256(msg);
+    testrand_bytes(sk1, sizeof(sk1));
+    testrand_bytes(sk2, sizeof(sk2));
+    testrand_bytes(sk3, sizeof(sk3));
+    testrand_bytes(msg, sizeof(msg));
     CHECK(secp256k1_keypair_create(CTX, &keypairs[0], sk1) == 1);
     CHECK(secp256k1_keypair_create(CTX, &keypairs[1], sk2) == 1);
     CHECK(secp256k1_keypair_create(CTX, &keypairs[2], sk3) == 1);
@@ -817,8 +817,8 @@ static void test_schnorrsig_sign_internal(void) {
     secp256k1_schnorrsig_extraparams extraparams = SECP256K1_SCHNORRSIG_EXTRAPARAMS_INIT;
     unsigned char aux_rand[SECP256K1_SCALAR_BYTES];
 
-    testrand256(sk);
-    testrand256(aux_rand);
+    testrand_bytes(sk, sizeof(sk));
+    testrand_bytes(aux_rand, sizeof(aux_rand));
     CHECK(secp256k1_keypair_create(CTX, &keypair, sk));
     CHECK(secp256k1_keypair_xonly_pub(CTX, &pk, NULL, &keypair));
     CHECK(secp256k1_schnorrsig_sign32(CTX, sig, msg, &keypair, NULL) == 1);
@@ -885,12 +885,12 @@ static void test_schnorrsig_sign_verify_internal(void) {
     secp256k1_xonly_pubkey pk;
     secp256k1_scalar s;
 
-    testrand256(sk);
+    testrand_bytes(sk, sizeof(sk));
     CHECK(secp256k1_keypair_create(CTX, &keypair, sk));
     CHECK(secp256k1_keypair_xonly_pub(CTX, &pk, NULL, &keypair));
 
     for (i = 0; i < N_SIGS; i++) {
-        testrand256(msg[i]);
+        testrand_bytes(msg[i], sizeof(msg[i]));
         CHECK(secp256k1_schnorrsig_sign32(CTX, sig[i], msg[i], &keypair, NULL));
         CHECK(secp256k1_schnorrsig_verify(CTX, sig[i], msg[i], sizeof(msg[i]), &pk));
     }
@@ -966,7 +966,7 @@ static void test_schnorrsig_taproot(void) {
     unsigned char sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
 
     /* Create output key */
-    testrand256(sk);
+    testrand_bytes(sk, sizeof(sk));
     CHECK(secp256k1_keypair_create(CTX, &keypair, sk) == 1);
     CHECK(secp256k1_keypair_xonly_pub(CTX, &internal_pk, NULL, &keypair) == 1);
     /* In actual taproot the tweak would be hash of internal_pk */
@@ -976,7 +976,7 @@ static void test_schnorrsig_taproot(void) {
     CHECK(secp256k1_xonly_pubkey_serialize(CTX, output_pk_bytes, &output_pk) == 1);
 
     /* Key spend */
-    testrand256(msg);
+    testrand_bytes(msg, sizeof(msg));
     CHECK(secp256k1_schnorrsig_sign32(CTX, sig, msg, &keypair, NULL) == 1);
     /* Verify key spend */
     CHECK(secp256k1_xonly_pubkey_parse(CTX, &output_pk, output_pk_bytes) == 1);
