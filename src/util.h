@@ -354,6 +354,8 @@ static SECP256K1_INLINE void secp256k1_int_cmov(int *r, const int *a, int flag) 
 
 /* The length in bytes of a serialized field element. */
 #define SECP256K1_FE_BYTES (SECP256K1_CURVE_BITS / 8)
+/* The length in bytes of a serialized scalar. */
+#define SECP256K1_SCALAR_BYTES (SECP256K1_CURVE_BITS / 8)
 
 #ifndef __has_builtin
 #define __has_builtin(x) 0

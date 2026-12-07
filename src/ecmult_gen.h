@@ -18,8 +18,8 @@
  *   has a corresponding table.
  * - COMB_TEETH is the number of bits simultaneously covered by one table.
  * - COMB_RANGE is the number of bits in supported scalars. For production
- *   purposes, only 256 is reasonable, but smaller numbers are supported for
- *   exhaustive test mode.
+ *   purposes, only the size of the group order is reasonable, which is 256 for
+ *   secp256k1, but smaller numbers are supported for exhaustive test mode.
  *
  * The comb's spacing (COMB_SPACING), or the distance between the teeth,
  * is defined as ceil(COMB_RANGE / (COMB_BLOCKS * COMB_TEETH)). Each block covers
@@ -59,7 +59,7 @@
 #    error "COMB_RANGE != ceil(log2(EXHAUSTIVE_TEST_ORDER+1))"
 #  endif
 #else /* !defined(EXHAUSTIVE_TEST_ORDER) */
-#  define COMB_RANGE 256
+#  define COMB_RANGE SECP256K1_CURVE_BITS
 #endif /* defined(EXHAUSTIVE_TEST_ORDER) */
 
 /* Use (11, 6) as default configuration, which results in a 22 kB table. */
@@ -98,13 +98,13 @@
 #endif
 
 /* These last 2 checks are not strictly required, but prevent gratuitously inefficient
- * configurations. Note that they compare with 256 rather than COMB_RANGE, so they do
+ * configurations. Note that they compare with the size of the real group order rather than COMB_RANGE, so they do
  * permit somewhat excessive values for the exhaustive test case, where testing with
  * suboptimal parameters may be desirable. */
-#if (COMB_BLOCKS - 1) * COMB_TEETH * COMB_SPACING >= 256
+#if (COMB_BLOCKS - 1) * COMB_TEETH * COMB_SPACING >= SECP256K1_CURVE_BITS
 #  error "COMB_BLOCKS can be reduced"
 #endif
-#if COMB_BLOCKS * (COMB_TEETH - 1) * COMB_SPACING >= 256
+#if COMB_BLOCKS * (COMB_TEETH - 1) * COMB_SPACING >= SECP256K1_CURVE_BITS
 #  error "COMB_TEETH can be reduced"
 #endif
 
