@@ -93,6 +93,12 @@ elseif(SECP256K1_ECMULT_GEN_KB EQUAL 22)
     COMB_BLOCKS=11
     COMB_TEETH=6
   )
+elseif(SECP256K1_ECMULT_GEN_KB EQUAL 86 AND SECP256K1_CURVE_BITS EQUAL 512)
+  # The 512-bit curve needs 86 blocks for the comb spacing that 43 blocks give secp256k1.
+  target_compile_definitions(secp256k1_common INTERFACE
+    COMB_BLOCKS=86
+    COMB_TEETH=6
+  )
 elseif(SECP256K1_ECMULT_GEN_KB EQUAL 86)
   target_compile_definitions(secp256k1_common INTERFACE
     COMB_BLOCKS=43

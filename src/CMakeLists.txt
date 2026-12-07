@@ -75,10 +75,17 @@ if(SECP256K1_ENABLE_MODULE_ECDH)
   set_property(TARGET secp256k1 APPEND PROPERTY PUBLIC_HEADER ${PROJECT_SOURCE_DIR}/include/secp256k1_ecdh.h)
 endif()
 
+if(SECP256K1_CURVE_BITS EQUAL 512)
+  add_library(secp256k1_precomputed OBJECT EXCLUDE_FROM_ALL
+    precomputed_ecmult_k512.c
+    precomputed_ecmult_gen_k512.c
+  )
+else()
 add_library(secp256k1_precomputed OBJECT EXCLUDE_FROM_ALL
   precomputed_ecmult.c
   precomputed_ecmult_gen.c
 )
+endif()
 target_link_libraries(secp256k1_precomputed PRIVATE secp256k1_common secp256k1_modules)
 
 # Add objects explicitly rather than linking to the object libs to keep them
