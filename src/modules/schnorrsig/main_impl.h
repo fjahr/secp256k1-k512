@@ -7,14 +7,15 @@
 #ifndef SECP256K1_MODULE_SCHNORRSIG_MAIN_H
 #define SECP256K1_MODULE_SCHNORRSIG_MAIN_H
 
-#if SECP256K1_CURVE_BITS != 256
-#error "The schnorrsig module is not implemented for this curve yet"
-#endif
-
 #include "../../../include/secp256k1.h"
 #include "../../../include/secp256k1_schnorrsig.h"
 #include "../../hash.h"
 
+#if SECP256K1_CURVE_BITS == 512
+#include "main_k512_impl.h"
+#endif
+
+#if SECP256K1_CURVE_BITS == 256
 /* Initializes SHA256 with fixed midstate. This midstate was computed by applying
  * SHA256 to SHA256("BIP0340/nonce")||SHA256("BIP0340/nonce"). */
 static void secp256k1_nonce_function_bip340_sha256_tagged(secp256k1_sha256 *sha) {
@@ -38,6 +39,7 @@ static void secp256k1_nonce_function_bip340_sha256_tagged_aux(secp256k1_sha256 *
 /* algo argument for nonce_function_bip340 to derive the nonce exactly as stated in BIP-340
  * by using the correct tagged hash function. */
 static const unsigned char bip340_algo[] = {'B', 'I', 'P', '0', '3', '4', '0', '/', 'n', 'o', 'n', 'c', 'e'};
+#endif
 
 static const unsigned char schnorrsig_extraparams_magic[4] = SECP256K1_SCHNORRSIG_EXTRAPARAMS_MAGIC;
 
@@ -58,6 +60,10 @@ static int nonce_function_bip340_impl(const secp256k1_hash_ctx *hash_ctx, unsign
             masked_key[i] ^= key32[i];
         }
     } else {
+#if SECP256K1_CURVE_BITS == 512
+        /* Precomputed TaggedHash("secp512k1/aux", 0x0000...00); */
+        static const unsigned char ZERO_MASK[SECP256K1_SCALAR_BYTES] = SECP256K1_SCHNORRSIG_K512_ZERO_MASK;
+#else
         /* Precomputed TaggedHash("BIP0340/aux", 0x0000...00); */
         static const unsigned char ZERO_MASK[32] = {
               84, 241, 105, 207, 201, 226, 229, 114,
@@ -65,6 +71,7 @@ static int nonce_function_bip340_impl(const secp256k1_hash_ctx *hash_ctx, unsign
              136, 244,  97, 199,  11,  94, 165, 220,
              170, 247, 175, 105, 39,  10, 165,  20
         };
+#endif
         for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
             masked_key[i] = key32[i] ^ ZERO_MASK[i];
         }
@@ -97,6 +104,7 @@ static int nonce_function_bip340(unsigned char *nonce32, const unsigned char *ms
 
 const secp256k1_nonce_function_hardened secp256k1_nonce_function_bip340 = nonce_function_bip340;
 
+#if SECP256K1_CURVE_BITS == 256
 /* Initializes SHA256 with fixed midstate. This midstate was computed by applying
  * SHA256 to SHA256("BIP0340/challenge")||SHA256("BIP0340/challenge"). */
 static void secp256k1_schnorrsig_sha256_tagged(secp256k1_sha256 *sha) {
@@ -106,6 +114,7 @@ static void secp256k1_schnorrsig_sha256_tagged(secp256k1_sha256 *sha) {
     };
     secp256k1_sha256_initialize_midstate(sha, 64, midstate);
 }
+#endif
 
 static void secp256k1_schnorrsig_challenge(const secp256k1_hash_ctx *hash_ctx, secp256k1_scalar* e, const unsigned char *r32, const unsigned char *msg, size_t msglen, const unsigned char *pubkey32)
 {

@@ -28,7 +28,11 @@ static void run_nonce_function_bip340_tests(void) {
     /* "BIP0340/aux" */
     static const unsigned char aux_tag[] = {'B', 'I', 'P', '0', '3', '4', '0', '/', 'a', 'u', 'x'};
 #endif
+#if SECP256K1_CURVE_BITS == 512
+    unsigned char algo[] = {'s', 'e', 'c', 'p', '5', '1', '2', 'k', '1', '/', 'n', 'o', 'n', 'c', 'e'};
+#else
     unsigned char algo[] = {'B', 'I', 'P', '0', '3', '4', '0', '/', 'n', 'o', 'n', 'c', 'e'};
+#endif
     size_t algolen = sizeof(algo);
 #if SECP256K1_CURVE_BITS == 256
     secp256k1_sha256 sha_optimized;
@@ -213,6 +217,9 @@ static void test_schnorrsig_bip_vectors_check_verify(const unsigned char *pk_ser
     CHECK(expected == secp256k1_schnorrsig_verify(CTX, sig, msg, msglen, &pk));
 }
 
+#if SECP256K1_CURVE_BITS == 512
+#include "tests_k512_impl.h"
+#else
 /* Test vectors according to BIP-340 ("Schnorr Signatures for secp256k1"). See
  * https://github.com/bitcoin/bips/blob/master/bip-0340/test-vectors.csv. */
 static void test_schnorrsig_bip_vectors(void) {
@@ -772,6 +779,7 @@ static void test_schnorrsig_bip_vectors(void) {
         test_schnorrsig_bip_vectors_check_verify(pk, msg, sizeof(msg), sig, 1);
     }
 }
+#endif
 
 /* Nonce function that returns constant 0 */
 static int nonce_function_failing(unsigned char *nonce32, const unsigned char *msg, size_t msglen, const unsigned char *key32, const unsigned char *xonly_pk32, const unsigned char *algo, size_t algolen, void *data) {
@@ -818,7 +826,11 @@ static void test_schnorrsig_sign_internal(void) {
     unsigned char sk[SECP256K1_SCALAR_BYTES];
     secp256k1_xonly_pubkey pk;
     secp256k1_keypair keypair;
+#if SECP256K1_CURVE_BITS == 512
+    const unsigned char msg[] = {'t', 'h', 'i', 's', ' ', 'i', 's', ' ', 'a', ' ', 'm', 's', 'g', ' ', 'f', 'o', 'r', ' ', 'a', ' ', 's', 'c', 'h', 'n', 'o', 'r', 'r', 's', 'i', 'g', ' ', 'w', 'i', 't', 'h', ' ', '5', '1', '2', ' ', 'b', 'i', 't', 's', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'};
+#else
     const unsigned char msg[] = {'t', 'h', 'i', 's', ' ', 'i', 's', ' ', 'a', ' ', 'm', 's', 'g', ' ', 'f', 'o', 'r', ' ', 'a', ' ', 's', 'c', 'h', 'n', 'o', 'r', 'r', 's', 'i', 'g', '.', '.'};
+#endif
     unsigned char sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
     unsigned char sig2[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
     unsigned char zeros64[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES] = { 0 };
