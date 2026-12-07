@@ -274,8 +274,8 @@ int secp256k1_ec_pubkey_parse(const secp256k1_context* ctx, secp256k1_pubkey* pu
     memset(pubkey, 0, sizeof(*pubkey));
     ARG_CHECK(input != NULL);
     switch (inputlen) {
-        case 33: is_pubkey_valid = secp256k1_ge_parse33(&Q, input); break;
-        case 65: is_pubkey_valid = secp256k1_ge_parse_with_hybrid65(&Q, input); break;
+        case SECP256K1_FE_BYTES + 1: is_pubkey_valid = secp256k1_ge_parse33(&Q, input); break;
+        case 2 * SECP256K1_FE_BYTES + 1: is_pubkey_valid = secp256k1_ge_parse_with_hybrid65(&Q, input); break;
         default: is_pubkey_valid = 0;
     }
     if (!is_pubkey_valid) {
@@ -305,10 +305,10 @@ int secp256k1_ec_pubkey_serialize(const secp256k1_context* ctx, unsigned char *o
     if (secp256k1_pubkey_load(ctx, &Q, pubkey)) {
         if (flags & SECP256K1_FLAGS_BIT_COMPRESSION) {
             secp256k1_ge_serialize33(&Q, output);
-            *outputlen = 33;
+            *outputlen = SECP256K1_FE_BYTES + 1;
         } else {
             secp256k1_ge_serialize65(&Q, output);
-            *outputlen = 65;
+            *outputlen = 2 * SECP256K1_FE_BYTES + 1;
         }
         return 1;
     }
@@ -316,7 +316,7 @@ int secp256k1_ec_pubkey_serialize(const secp256k1_context* ctx, unsigned char *o
 }
 
 int secp256k1_ec_pubkey_cmp(const secp256k1_context* ctx, const secp256k1_pubkey* pubkey0, const secp256k1_pubkey* pubkey1) {
-    unsigned char out[2][33];
+    unsigned char out[2][SECP256K1_FE_BYTES + 1];
     const secp256k1_pubkey* pk[2];
     int i;
 
@@ -376,25 +376,25 @@ int secp256k1_ec_pubkey_sort(const secp256k1_context* ctx, const secp256k1_pubke
 
 static void secp256k1_ecdsa_signature_load(const secp256k1_context* ctx, secp256k1_scalar* r, secp256k1_scalar* s, const secp256k1_ecdsa_signature* sig) {
     (void)ctx;
-    if (sizeof(secp256k1_scalar) == 32) {
-        /* When the secp256k1_scalar type is exactly 32 byte, use its
+    if (sizeof(secp256k1_scalar) == SECP256K1_SCALAR_BYTES) {
+        /* When the secp256k1_scalar type is exactly as large as a serialized scalar, use its
          * representation inside secp256k1_ecdsa_signature, as conversion is very fast.
          * Note that secp256k1_ecdsa_signature_save must use the same representation. */
-        memcpy(r, &sig->data[0], 32);
-        memcpy(s, &sig->data[32], 32);
+        memcpy(r, &sig->data[0], SECP256K1_SCALAR_BYTES);
+        memcpy(s, &sig->data[SECP256K1_SCALAR_BYTES], SECP256K1_SCALAR_BYTES);
     } else {
         secp256k1_scalar_set_b32(r, &sig->data[0], NULL);
-        secp256k1_scalar_set_b32(s, &sig->data[32], NULL);
+        secp256k1_scalar_set_b32(s, &sig->data[SECP256K1_SCALAR_BYTES], NULL);
     }
 }
 
 static void secp256k1_ecdsa_signature_save(secp256k1_ecdsa_signature* sig, const secp256k1_scalar* r, const secp256k1_scalar* s) {
-    if (sizeof(secp256k1_scalar) == 32) {
-        memcpy(&sig->data[0], r, 32);
-        memcpy(&sig->data[32], s, 32);
+    if (sizeof(secp256k1_scalar) == SECP256K1_SCALAR_BYTES) {
+        memcpy(&sig->data[0], r, SECP256K1_SCALAR_BYTES);
+        memcpy(&sig->data[SECP256K1_SCALAR_BYTES], s, SECP256K1_SCALAR_BYTES);
     } else {
         secp256k1_scalar_get_b32(&sig->data[0], r);
-        secp256k1_scalar_get_b32(&sig->data[32], s);
+        secp256k1_scalar_get_b32(&sig->data[SECP256K1_SCALAR_BYTES], s);
     }
 }
 
@@ -425,7 +425,7 @@ int secp256k1_ecdsa_signature_parse_compact(const secp256k1_context* ctx, secp25
 
     secp256k1_scalar_set_b32(&r, &input64[0], &overflow);
     ret &= !overflow;
-    secp256k1_scalar_set_b32(&s, &input64[32], &overflow);
+    secp256k1_scalar_set_b32(&s, &input64[SECP256K1_SCALAR_BYTES], &overflow);
     ret &= !overflow;
     if (ret) {
         secp256k1_ecdsa_signature_save(sig, &r, &s);
@@ -456,7 +456,7 @@ int secp256k1_ecdsa_signature_serialize_compact(const secp256k1_context* ctx, un
 
     secp256k1_ecdsa_signature_load(ctx, &r, &s, sig);
     secp256k1_scalar_get_b32(&output64[0], &r);
-    secp256k1_scalar_get_b32(&output64[32], &s);
+    secp256k1_scalar_get_b32(&output64[SECP256K1_SCALAR_BYTES], &s);
     return 1;
 }
 
@@ -501,39 +501,39 @@ static SECP256K1_INLINE void buffer_append(unsigned char *buf, unsigned int *off
 }
 
 static int nonce_function_rfc6979_impl(const secp256k1_hash_ctx *hash_ctx, unsigned char *nonce32, const unsigned char *msg32, const unsigned char *key32, const unsigned char *algo16, void *data, unsigned int counter) {
-   unsigned char keydata[112];
+   unsigned char keydata[2 * SECP256K1_SCALAR_BYTES + 32 + 16];
    unsigned int offset = 0;
-   secp256k1_rfc6979_hmac_sha256 rng;
+   secp256k1_rfc6979_hmac_curvehash rng;
    unsigned int i;
    secp256k1_scalar msg;
-   unsigned char msgmod32[32];
+   unsigned char msgmod32[SECP256K1_SCALAR_BYTES];
    secp256k1_scalar_set_b32(&msg, msg32, NULL);
    secp256k1_scalar_get_b32(msgmod32, &msg);
    /* We feed a byte array to the PRNG as input, consisting of:
-    * - the private key (32 bytes) and reduced message (32 bytes), see RFC 6979 3.2d.
+    * - the private key and reduced message (32 bytes each for secp256k1), see RFC 6979 3.2d.
     * - optionally 32 extra bytes of data, see RFC 6979 3.6 Additional Data.
     * - optionally 16 extra bytes with the algorithm name.
     * Because the arguments have distinct fixed lengths it is not possible for
     *  different argument mixtures to emulate each other and result in the same
     *  nonces.
     */
-   buffer_append(keydata, &offset, key32, 32);
-   buffer_append(keydata, &offset, msgmod32, 32);
+   buffer_append(keydata, &offset, key32, SECP256K1_SCALAR_BYTES);
+   buffer_append(keydata, &offset, msgmod32, SECP256K1_SCALAR_BYTES);
    if (data != NULL) {
        buffer_append(keydata, &offset, data, 32);
    }
    if (algo16 != NULL) {
        buffer_append(keydata, &offset, algo16, 16);
    }
-   secp256k1_rfc6979_hmac_sha256_initialize(hash_ctx, &rng, keydata, offset);
+   secp256k1_rfc6979_hmac_curvehash_initialize(hash_ctx, &rng, keydata, offset);
    for (i = 0; ; i++) {
-       secp256k1_rfc6979_hmac_sha256_generate(hash_ctx, &rng, nonce32, 32);
+       secp256k1_rfc6979_hmac_curvehash_generate(hash_ctx, &rng, nonce32, SECP256K1_SCALAR_BYTES);
        if (i == counter) break;
    }
-   secp256k1_rfc6979_hmac_sha256_finalize(&rng);
+   secp256k1_rfc6979_hmac_curvehash_finalize(&rng);
 
    secp256k1_memclear_explicit(keydata, sizeof(keydata));
-   secp256k1_rfc6979_hmac_sha256_clear(&rng);
+   secp256k1_rfc6979_hmac_curvehash_clear(&rng);
    return 1;
 }
 
@@ -548,7 +548,7 @@ static int secp256k1_ecdsa_sign_inner(const secp256k1_context* ctx, secp256k1_sc
     secp256k1_scalar sec, non, msg;
     int ret = 0;
     int is_sec_valid;
-    unsigned char nonce32[32];
+    unsigned char nonce32[SECP256K1_SCALAR_BYTES];
     unsigned int count = 0;
     /* Default initialization here is important so we won't pass uninit values to the cmov in the end */
     *r = secp256k1_scalar_zero;

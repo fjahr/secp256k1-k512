@@ -89,7 +89,7 @@ static int secp256k1_der_read_len(size_t *len, const unsigned char **sigp, const
 
 static int secp256k1_der_parse_integer(secp256k1_scalar *r, const unsigned char **sig, const unsigned char *sigend) {
     int overflow = 0;
-    unsigned char ra[32] = {0};
+    unsigned char ra[SECP256K1_SCALAR_BYTES] = {0};
     size_t rlen;
 
     if (*sig == sigend || **sig != 0x02) {
@@ -124,11 +124,11 @@ static int secp256k1_der_parse_integer(secp256k1_scalar *r, const unsigned char 
         rlen--;
         (*sig)++;
     }
-    if (rlen > 32) {
+    if (rlen > SECP256K1_SCALAR_BYTES) {
         overflow = 1;
     }
     if (!overflow) {
-        if (rlen) memcpy(ra + 32 - rlen, *sig, rlen);
+        if (rlen) memcpy(ra + SECP256K1_SCALAR_BYTES - rlen, *sig, rlen);
         secp256k1_scalar_set_b32(r, ra, &overflow);
     }
     if (overflow) {
@@ -169,9 +169,9 @@ static int secp256k1_ecdsa_sig_parse(secp256k1_scalar *rr, secp256k1_scalar *rs,
 }
 
 static int secp256k1_ecdsa_sig_serialize(unsigned char *sig, size_t *size, const secp256k1_scalar* ar, const secp256k1_scalar* as) {
-    unsigned char r[33] = {0}, s[33] = {0};
+    unsigned char r[SECP256K1_SCALAR_BYTES + 1] = {0}, s[SECP256K1_SCALAR_BYTES + 1] = {0};
     unsigned char *rp = r, *sp = s;
-    size_t lenR = 33, lenS = 33;
+    size_t lenR = SECP256K1_SCALAR_BYTES + 1, lenS = SECP256K1_SCALAR_BYTES + 1;
     secp256k1_scalar_get_b32(&r[1], ar);
     secp256k1_scalar_get_b32(&s[1], as);
     while (lenR > 1 && rp[0] == 0 && rp[1] < 0x80) { lenR--; rp++; }
@@ -193,7 +193,7 @@ static int secp256k1_ecdsa_sig_serialize(unsigned char *sig, size_t *size, const
 }
 
 static int secp256k1_ecdsa_sig_verify(const secp256k1_scalar *sigr, const secp256k1_scalar *sigs, const secp256k1_ge *pubkey, const secp256k1_scalar *message) {
-    unsigned char c[32];
+    unsigned char c[SECP256K1_SCALAR_BYTES];
     secp256k1_scalar sn, u1, u2;
 #if !defined(EXHAUSTIVE_TEST_ORDER)
     int range;
@@ -278,7 +278,7 @@ static int secp256k1_ecdsa_sig_verify(const secp256k1_scalar *sigr, const secp25
 }
 
 static int secp256k1_ecdsa_sig_sign(const secp256k1_ecmult_gen_context *ecmult_gen_ctx, secp256k1_scalar *sigr, secp256k1_scalar *sigs, const secp256k1_scalar *seckey, const secp256k1_scalar *message, const secp256k1_scalar *nonce, int *recid) {
-    unsigned char b[32];
+    unsigned char b[SECP256K1_FE_BYTES];
     secp256k1_ge r;
     secp256k1_scalar n;
     int overflow = 0;
