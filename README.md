@@ -1,3 +1,8 @@
+> This is secp256k1-k512, an experimental stack of commits on top of libsecp256k1
+> that adds a 512-bit curve as a second build target. See
+> [doc/secp256k1-k512.md](doc/secp256k1-k512.md). Everything below is the upstream
+> README.
+
 libsecp256k1
 ============
 
