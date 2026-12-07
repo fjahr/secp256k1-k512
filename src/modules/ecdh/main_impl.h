@@ -15,13 +15,13 @@
 #include "../../ecmult_const_impl.h"
 
 static int ecdh_hash_function_sha256_impl(const secp256k1_hash_ctx *hash_ctx, unsigned char *output, const unsigned char *x32, const unsigned char *y32, void *data) {
-    unsigned char version = (y32[31] & 0x01) | 0x02;
+    unsigned char version = (y32[SECP256K1_FE_BYTES - 1] & 0x01) | 0x02;
     secp256k1_sha256 sha;
     (void)data;
 
     secp256k1_sha256_initialize(&sha);
     secp256k1_sha256_write(hash_ctx, &sha, &version, 1);
-    secp256k1_sha256_write(hash_ctx, &sha, x32, 32);
+    secp256k1_sha256_write(hash_ctx, &sha, x32, SECP256K1_FE_BYTES);
     secp256k1_sha256_finalize(hash_ctx, &sha, output);
     secp256k1_sha256_clear(&sha);
 
@@ -40,8 +40,8 @@ int secp256k1_ecdh(const secp256k1_context* ctx, unsigned char *output, const se
     int is_sec_valid;
     secp256k1_ge pt;
     secp256k1_scalar s;
-    unsigned char x[32];
-    unsigned char y[32];
+    unsigned char x[SECP256K1_FE_BYTES];
+    unsigned char y[SECP256K1_FE_BYTES];
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(output != NULL);

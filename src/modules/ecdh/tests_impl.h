@@ -13,7 +13,7 @@
 static int ecdh_hash_function_test_xpassthru(unsigned char *output, const unsigned char *x, const unsigned char *y, void *data) {
     (void)y;
     (void)data;
-    memcpy(output, x, 32);
+    memcpy(output, x, SECP256K1_FE_BYTES);
     return 1;
 }
 
@@ -29,16 +29,16 @@ static int ecdh_hash_function_custom(unsigned char *output, const unsigned char 
     (void)data;
     /* Save x and y as uncompressed public key */
     output[0] = 0x04;
-    memcpy(output + 1, x, 32);
-    memcpy(output + 33, y, 32);
+    memcpy(output + 1, x, SECP256K1_FE_BYTES);
+    memcpy(output + 1 + SECP256K1_FE_BYTES, y, SECP256K1_FE_BYTES);
     return 1;
 }
 
 static void test_ecdh_api(void) {
     secp256k1_pubkey point;
     unsigned char res[32];
-    unsigned char s_one[32] = { 0 };
-    s_one[31] = 1;
+    unsigned char s_one[SECP256K1_SCALAR_BYTES] = { 0 };
+    s_one[SECP256K1_SCALAR_BYTES - 1] = 1;
 
     CHECK(secp256k1_ec_pubkey_create(CTX, &point, s_one) == 1);
 
@@ -51,18 +51,18 @@ static void test_ecdh_api(void) {
 }
 
 static void test_ecdh_generator_basepoint(void) {
-    unsigned char s_one[32] = { 0 };
+    unsigned char s_one[SECP256K1_SCALAR_BYTES] = { 0 };
     secp256k1_pubkey point[2];
     int i;
 
-    s_one[31] = 1;
+    s_one[SECP256K1_SCALAR_BYTES - 1] = 1;
     /* Check against pubkey creation when the basepoint is the generator */
     for (i = 0; i < 2 * COUNT; ++i) {
         secp256k1_sha256 sha;
-        unsigned char s_b32[32];
-        unsigned char output_ecdh[65];
+        unsigned char s_b32[SECP256K1_SCALAR_BYTES];
+        unsigned char output_ecdh[2 * SECP256K1_FE_BYTES + 1];
         unsigned char output_ser[32];
-        unsigned char point_ser[65];
+        unsigned char point_ser[2 * SECP256K1_FE_BYTES + 1];
         size_t point_ser_len = sizeof(point_ser);
         secp256k1_scalar s;
 
@@ -77,7 +77,7 @@ static void test_ecdh_generator_basepoint(void) {
         /* compute "explicitly" */
         CHECK(secp256k1_ec_pubkey_serialize(CTX, point_ser, &point_ser_len, &point[1], SECP256K1_EC_UNCOMPRESSED) == 1);
         /* compare */
-        CHECK(memcmp(output_ecdh, point_ser, 65) == 0);
+        CHECK(memcmp(output_ecdh, point_ser, 2 * SECP256K1_FE_BYTES + 1) == 0);
 
         /* compute using ECDH function with default hash function */
         CHECK(secp256k1_ecdh(CTX, output_ecdh, &point[0], s_b32, NULL, NULL) == 1);
@@ -95,8 +95,8 @@ DEFINE_SHA256_TRANSFORM_PROBE(sha256_ecdh)
 static void test_ecdh_ctx_sha256(void) {
     /* Check ctx-provided SHA256 compression override takes effect */
     secp256k1_context *ctx = secp256k1_context_clone(CTX);
-    unsigned char out_default[65], out_custom[65];
-    const unsigned char sk[32] = {1};
+    unsigned char out_default[2 * SECP256K1_FE_BYTES + 1], out_custom[2 * SECP256K1_FE_BYTES + 1];
+    const unsigned char sk[SECP256K1_SCALAR_BYTES] = {1};
     secp256k1_pubkey pubkey;
     CHECK(secp256k1_ec_pubkey_create(ctx, &pubkey, sk) == 1);
 
@@ -116,9 +116,9 @@ static void test_ecdh_ctx_sha256(void) {
 }
 
 static void test_bad_scalar(void) {
-    unsigned char s_zero[32] = { 0 };
-    unsigned char s_overflow[32] = { 0 };
-    unsigned char s_rand[32] = { 0 };
+    unsigned char s_zero[SECP256K1_SCALAR_BYTES] = { 0 };
+    unsigned char s_overflow[SECP256K1_SCALAR_BYTES] = { 0 };
+    unsigned char s_rand[SECP256K1_SCALAR_BYTES] = { 0 };
     unsigned char output[32];
     secp256k1_scalar rand;
     secp256k1_pubkey point;
@@ -129,11 +129,11 @@ static void test_bad_scalar(void) {
     CHECK(secp256k1_ec_pubkey_create(CTX, &point, s_rand) == 1);
 
     /* Try to multiply it by bad values */
-    memcpy(s_overflow, secp256k1_group_order_bytes, 32);
+    memcpy(s_overflow, secp256k1_group_order_bytes, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ecdh(CTX, output, &point, s_zero, NULL, NULL) == 0);
     CHECK(secp256k1_ecdh(CTX, output, &point, s_overflow, NULL, NULL) == 0);
     /* ...and a good one */
-    s_overflow[31] -= 1;
+    s_overflow[SECP256K1_SCALAR_BYTES - 1] -= 1;
     CHECK(secp256k1_ecdh(CTX, output, &point, s_overflow, NULL, NULL) == 1);
 
     /* Hash function failure results in ecdh failure */
@@ -144,15 +144,15 @@ static void test_bad_scalar(void) {
 static void test_result_basepoint(void) {
     secp256k1_pubkey point;
     secp256k1_scalar rand;
-    unsigned char s[32];
-    unsigned char s_inv[32];
+    unsigned char s[SECP256K1_SCALAR_BYTES];
+    unsigned char s_inv[SECP256K1_SCALAR_BYTES];
     unsigned char out[32];
     unsigned char out_inv[32];
     unsigned char out_base[32];
     int i;
 
-    unsigned char s_one[32] = { 0 };
-    s_one[31] = 1;
+    unsigned char s_one[SECP256K1_SCALAR_BYTES] = { 0 };
+    s_one[SECP256K1_SCALAR_BYTES - 1] = 1;
     CHECK(secp256k1_ec_pubkey_create(CTX, &point, s_one) == 1);
     CHECK(secp256k1_ecdh(CTX, out_base, &point, s_one, NULL, NULL) == 1);
 
