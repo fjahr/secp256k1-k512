@@ -535,6 +535,58 @@ static void arith_test_ge(const struct arith_ge_vector *v, const secp256k1_ecmul
     }
 }
 
+/* Callback for the batch multiplications. It cycles through the points and
+ * scalars of the group vectors. data points to the number of vectors. */
+static int arith_multi_callback(secp256k1_scalar *sc, secp256k1_ge *pt, size_t idx, void *data) {
+    const struct arith_ge_vector *v = &arith_ge_vectors[idx % *(const size_t *)data];
+    unsigned char bytes[ARITH_BYTES];
+
+    arith_parse_hex(bytes, v->k);
+    secp256k1_scalar_set_b32(sc, bytes, NULL);
+    arith_load_ge(pt, v->px, v->py, v->pinf);
+    return 1;
+}
+
+/* Check the batch multiplications: the sum of k * p over all group vectors,
+ * taken four times, plus kg * G of the last vector. */
+static void arith_test_multi(size_t n_ge) {
+    const struct arith_ge_vector *last = &arith_ge_vectors[n_ge - 1];
+    /* Enough points for the Pippenger algorithm to use buckets of 5 bits. */
+    const size_t n_points = 4 * n_ge;
+    unsigned char bytes[ARITH_BYTES];
+    secp256k1_scratch *scratch = secp256k1_scratch_create(&default_error_callback, 4 * 1024 * 1024);
+    secp256k1_gej sum, rj;
+    secp256k1_ge expected, t;
+    secp256k1_scalar kg;
+    size_t i;
+
+    CHECK(n_points > ECMULT_PIPPENGER_THRESHOLD);
+    secp256k1_gej_set_infinity(&sum);
+    for (i = 0; i < n_points; i++) {
+        const struct arith_ge_vector *v = &arith_ge_vectors[i % n_ge];
+        arith_load_ge(&t, v->mul_x, v->mul_y, v->mul_inf);
+        secp256k1_gej_add_ge_var(&sum, &sum, &t, NULL);
+    }
+    arith_load_ge(&t, last->gen_x, last->gen_y, last->gen_inf);
+    secp256k1_gej_add_ge_var(&sum, &sum, &t, NULL);
+    secp256k1_ge_set_gej_var(&expected, &sum);
+    arith_parse_hex(bytes, last->kg);
+    secp256k1_scalar_set_b32(&kg, bytes, NULL);
+
+    CHECK(secp256k1_ecmult_multi_simple_var(&rj, &kg, arith_multi_callback, &n_ge, n_points));
+    arith_check_gej(&rj, &expected);
+    CHECK(secp256k1_ecmult_strauss_batch_single(&default_error_callback, scratch, &rj, &kg, arith_multi_callback, &n_ge, n_points));
+    arith_check_gej(&rj, &expected);
+    CHECK(secp256k1_ecmult_pippenger_batch_single(&default_error_callback, scratch, &rj, &kg, arith_multi_callback, &n_ge, n_points));
+    arith_check_gej(&rj, &expected);
+    CHECK(secp256k1_ecmult_multi_var(&default_error_callback, scratch, &rj, &kg, arith_multi_callback, &n_ge, n_points));
+    arith_check_gej(&rj, &expected);
+    CHECK(secp256k1_ecmult_multi_var(&default_error_callback, NULL, &rj, &kg, arith_multi_callback, &n_ge, n_points));
+    arith_check_gej(&rj, &expected);
+
+    secp256k1_scratch_destroy(&default_error_callback, scratch);
+}
+
 int main(void) {
     static const unsigned char seed[32] = {
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
@@ -563,6 +615,7 @@ int main(void) {
     for (i = 0; i < n_ge; i++) {
         arith_test_ge(&arith_ge_vectors[i], &ecmult_gen_ctx);
     }
+    arith_test_multi(n_ge);
     printf("%lu field, %lu scalar and %lu group vectors passed\n", (unsigned long)n_fe, (unsigned long)n_scalar, (unsigned long)n_ge);
     return EXIT_SUCCESS;
 }
