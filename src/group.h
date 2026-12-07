@@ -43,6 +43,10 @@ typedef struct {
 
 #define SECP256K1_GE_STORAGE_CONST_GET(t) SECP256K1_FE_STORAGE_CONST_GET(t.x), SECP256K1_FE_STORAGE_CONST_GET(t.y)
 
+#if SECP256K1_CURVE_BITS == 512
+#include "group_k512.h"
+#endif
+
 /** Maximum allowed magnitudes for group element coordinates
  *  in affine (x, y) and jacobian (x, y, z) representation. */
 #define SECP256K1_GE_X_MAGNITUDE_MAX  4
