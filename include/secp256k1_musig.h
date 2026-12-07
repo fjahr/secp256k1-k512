@@ -41,7 +41,7 @@ extern "C" {
  *  (yet).
  */
 typedef struct secp256k1_musig_keyagg_cache {
-    unsigned char data[197];
+    unsigned char data[6 * (SECP256K1_CURVE_BITS / 8) + 5];
 } secp256k1_musig_keyagg_cache;
 
 /** Opaque data structure that holds a signer's _secret_ nonce.
@@ -57,7 +57,7 @@ typedef struct secp256k1_musig_keyagg_cache {
  *  secret signing key.
  */
 typedef struct secp256k1_musig_secnonce {
-    unsigned char data[132];
+    unsigned char data[4 * (SECP256K1_CURVE_BITS / 8) + 4];
 } secp256k1_musig_secnonce;
 
 /** Opaque data structure that holds a signer's public nonce.
@@ -66,7 +66,7 @@ typedef struct secp256k1_musig_secnonce {
  *  `musig_pubnonce_serialize` and `musig_pubnonce_parse`.
  */
 typedef struct secp256k1_musig_pubnonce {
-    unsigned char data[132];
+    unsigned char data[4 * (SECP256K1_CURVE_BITS / 8) + 4];
 } secp256k1_musig_pubnonce;
 
 /** Opaque data structure that holds an aggregate public nonce.
@@ -75,7 +75,7 @@ typedef struct secp256k1_musig_pubnonce {
  *  `musig_aggnonce_serialize` and `musig_aggnonce_parse`.
  */
 typedef struct secp256k1_musig_aggnonce {
-    unsigned char data[132];
+    unsigned char data[4 * (SECP256K1_CURVE_BITS / 8) + 4];
 } secp256k1_musig_aggnonce;
 
 /** Opaque data structure that holds a MuSig session.
@@ -85,7 +85,7 @@ typedef struct secp256k1_musig_aggnonce {
  *  functions (yet).
  */
 typedef struct secp256k1_musig_session {
-    unsigned char data[133];
+    unsigned char data[4 * (SECP256K1_CURVE_BITS / 8) + 5];
 } secp256k1_musig_session;
 
 /** Opaque data structure that holds a partial MuSig signature.
@@ -94,7 +94,7 @@ typedef struct secp256k1_musig_session {
  *  `musig_partial_sig_serialize` and `musig_partial_sig_parse`.
  */
 typedef struct secp256k1_musig_partial_sig {
-    unsigned char data[36];
+    unsigned char data[(SECP256K1_CURVE_BITS / 8) + 4];
 } secp256k1_musig_partial_sig;
 
 /** Parse a signer's public nonce.

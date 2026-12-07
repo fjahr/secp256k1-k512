@@ -33,11 +33,11 @@ static void secp256k1_keyagg_cache_save(secp256k1_musig_keyagg_cache *cache, con
     memcpy(ptr, secp256k1_musig_keyagg_cache_magic, 4);
     ptr += 4;
     secp256k1_ge_to_bytes(ptr, &cache_i->pk);
-    ptr += 64;
+    ptr += 2 * SECP256K1_FE_BYTES;
     secp256k1_ge_to_bytes_ext(ptr, &cache_i->second_pk);
-    ptr += 64;
-    memcpy(ptr, cache_i->pks_hash, 32);
-    ptr += 32;
+    ptr += 2 * SECP256K1_FE_BYTES;
+    memcpy(ptr, cache_i->pks_hash, SECP256K1_SCALAR_BYTES);
+    ptr += SECP256K1_SCALAR_BYTES;
     *ptr = cache_i->parity_acc;
     ptr += 1;
     secp256k1_scalar_get_b32(ptr, &cache_i->tweak);
@@ -48,11 +48,11 @@ static int secp256k1_keyagg_cache_load(const secp256k1_context* ctx, secp256k1_k
     ARG_CHECK(memcmp(ptr, secp256k1_musig_keyagg_cache_magic, 4) == 0);
     ptr += 4;
     secp256k1_ge_from_bytes(&cache_i->pk, ptr);
-    ptr += 64;
+    ptr += 2 * SECP256K1_FE_BYTES;
     secp256k1_ge_from_bytes_ext(&cache_i->second_pk, ptr);
-    ptr += 64;
-    memcpy(cache_i->pks_hash, ptr, 32);
-    ptr += 32;
+    ptr += 2 * SECP256K1_FE_BYTES;
+    memcpy(cache_i->pks_hash, ptr, SECP256K1_SCALAR_BYTES);
+    ptr += SECP256K1_SCALAR_BYTES;
     cache_i->parity_acc = *ptr & 1;
     ptr += 1;
     secp256k1_scalar_set_b32(&cache_i->tweak, ptr, NULL);
@@ -71,20 +71,20 @@ static void secp256k1_musig_keyagglist_sha256(secp256k1_sha256 *sha) {
 
 /* Computes pks_hash = tagged_hash(pk[0], ..., pk[np-1]) */
 static int secp256k1_musig_compute_pks_hash(const secp256k1_context *ctx, unsigned char *pks_hash, const secp256k1_pubkey * const* pks, size_t np) {
-    secp256k1_sha256 sha;
+    secp256k1_curvehash sha;
     size_t i;
 
     secp256k1_musig_keyagglist_sha256(&sha);
     for (i = 0; i < np; i++) {
-        unsigned char ser[33];
+        unsigned char ser[SECP256K1_FE_BYTES + 1];
         size_t ser_len = sizeof(ser);
         if (!secp256k1_ec_pubkey_serialize(ctx, ser, &ser_len, pks[i], SECP256K1_EC_COMPRESSED)) {
             return 0;
         }
         VERIFY_CHECK(ser_len == sizeof(ser));
-        secp256k1_sha256_write(&ctx->hash_ctx, &sha, ser, sizeof(ser));
+        secp256k1_curvehash_write(&ctx->hash_ctx, &sha, ser, sizeof(ser));
     }
-    secp256k1_sha256_finalize(&ctx->hash_ctx, &sha, pks_hash);
+    secp256k1_curvehash_finalize(&ctx->hash_ctx, &sha, pks_hash);
     return 1;
 }
 
@@ -110,15 +110,15 @@ static void secp256k1_musig_keyaggcoef_internal(const secp256k1_hash_ctx *hash_c
           && secp256k1_ge_eq_var(pk, second_pk)) {
         secp256k1_scalar_set_int(r, 1);
     } else {
-        secp256k1_sha256 sha;
-        unsigned char buf[33];
+        secp256k1_curvehash sha;
+        unsigned char buf[SECP256K1_FE_BYTES + 1];
         secp256k1_musig_keyaggcoef_sha256(&sha);
-        secp256k1_sha256_write(hash_ctx, &sha, pks_hash, 32);
+        secp256k1_curvehash_write(hash_ctx, &sha, pks_hash, SECP256K1_SCALAR_BYTES);
         /* Serialization does not fail since the pk is not the point at infinity
          * (according to this function's precondition). */
         secp256k1_ge_serialize33(pk, buf);
-        secp256k1_sha256_write(hash_ctx, &sha, buf, sizeof(buf));
-        secp256k1_sha256_finalize(hash_ctx, &sha, buf);
+        secp256k1_curvehash_write(hash_ctx, &sha, buf, sizeof(buf));
+        secp256k1_curvehash_finalize(hash_ctx, &sha, buf);
         secp256k1_scalar_set_b32(r, buf, NULL);
     }
 }
@@ -132,7 +132,7 @@ static void secp256k1_musig_keyaggcoef(const secp256k1_hash_ctx *hash_ctx, secp2
 typedef struct {
     const secp256k1_context *ctx;
     /* pks_hash is the hash of the public keys */
-    unsigned char pks_hash[32];
+    unsigned char pks_hash[SECP256K1_SCALAR_BYTES];
     const secp256k1_pubkey * const* pks;
     secp256k1_ge second_pk;
 } secp256k1_musig_pubkey_agg_ecmult_data;

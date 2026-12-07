@@ -13,7 +13,7 @@
 
 typedef struct {
     int fin_nonce_parity;
-    unsigned char fin_nonce[32];
+    unsigned char fin_nonce[SECP256K1_FE_BYTES];
     secp256k1_scalar noncecoef;
     secp256k1_scalar challenge;
     secp256k1_scalar s_part;
