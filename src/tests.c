@@ -8251,6 +8251,8 @@ static const struct tf_test_entry tests_integer[] = {
     CASE(inverse_tests),
 };
 
+#include "tests_hash_k512_impl.h"
+
 static const struct tf_test_entry tests_hash[] = {
     CASE(sha256_known_output_tests),
     CASE(sha256_counter_tests),
@@ -8258,6 +8260,10 @@ static const struct tf_test_entry tests_hash[] = {
     CASE(rfc6979_hmac_sha256_tests),
     CASE(tagged_sha256_tests),
     CASE(sha256_initialize_midstate_tests),
+    CASE(sha512_known_output_tests),
+    CASE(hmac_sha512_tests),
+    CASE(rfc6979_hmac_sha512_tests),
+    CASE(tagged_sha512_tests),
 };
 
 static const struct tf_test_entry tests_scalar[] = {
