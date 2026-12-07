@@ -3,12 +3,12 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  ***********************************************************************/
 
-/* Checks the field, scalar and group arithmetic against test vectors. The
- * expected values in the vectors were computed with Python integers, see
- * tools/tests_arith_generate.py.
+/* Checks the field, scalar and group arithmetic and the point multiplication
+ * against test vectors. The expected values in the vectors were computed with
+ * Python integers, see tools/tests_arith_generate.py.
  *
- * This program only includes the field, scalar and group code. It needs
- * neither the precomputed tables nor the rest of the library. */
+ * This program includes the code up to the point multiplication and links the
+ * precomputed tables. It does not need the rest of the library. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +26,10 @@
 #include "field_impl.h"
 #include "scalar_impl.h"
 #include "group_impl.h"
+#include "hash_impl.h"
+#include "scratch_impl.h"
+#include "ecmult_impl.h"
+#include "ecmult_gen_impl.h"
 
 /* The length in bytes of a serialized field element or scalar. */
 #define ARITH_BYTES (SECP256K1_CURVE_BITS / 8)
@@ -410,12 +414,12 @@ static void arith_check_gej(const secp256k1_gej *j, const secp256k1_ge *expected
     }
 }
 
-static void arith_test_ge(const struct arith_ge_vector *v) {
+static void arith_test_ge(const struct arith_ge_vector *v, const secp256k1_ecmult_gen_context *ecmult_gen_ctx) {
     unsigned char bytes[ARITH_BYTES], buf[2 * ARITH_BYTES], pub[1 + 2 * ARITH_BYTES];
-    secp256k1_ge p, q, sum, dbl, mul, t;
+    secp256k1_ge p, q, sum, dbl, mul, gen, lin, t;
     secp256k1_gej pj, qj, rj;
     secp256k1_ge_storage s;
-    secp256k1_scalar k;
+    secp256k1_scalar k, kg;
     int i, overflow;
 
     arith_load_ge(&p, v->px, v->py, v->pinf);
@@ -423,6 +427,8 @@ static void arith_test_ge(const struct arith_ge_vector *v) {
     arith_load_ge(&sum, v->sum_x, v->sum_y, v->sum_inf);
     arith_load_ge(&dbl, v->dbl_x, v->dbl_y, v->dbl_inf);
     arith_load_ge(&mul, v->mul_x, v->mul_y, v->mul_inf);
+    arith_load_ge(&gen, v->gen_x, v->gen_y, v->gen_inf);
+    arith_load_ge(&lin, v->lin_x, v->lin_y, v->lin_inf);
     secp256k1_gej_set_ge(&pj, &p);
     secp256k1_gej_set_ge(&qj, &q);
 
@@ -464,6 +470,19 @@ static void arith_test_ge(const struct arith_ge_vector *v) {
         }
     }
     arith_check_gej(&rj, &mul);
+
+    /* The multiplication functions of the library. */
+    arith_parse_hex(bytes, v->kg);
+    secp256k1_scalar_set_b32(&kg, bytes, &overflow);
+    CHECK(!overflow);
+    secp256k1_ecmult(&rj, &pj, &k, NULL);
+    arith_check_gej(&rj, &mul);
+    secp256k1_ecmult(&rj, &pj, &k, &kg);
+    arith_check_gej(&rj, &lin);
+    if (!secp256k1_scalar_is_zero(&kg)) {
+        secp256k1_ecmult_gen_gej(ecmult_gen_ctx, &rj, &kg);
+        arith_check_gej(&rj, &gen);
+    }
 
     /* Conversions. */
     secp256k1_ge_to_bytes_ext(buf, &p);
@@ -509,6 +528,12 @@ static void arith_test_ge(const struct arith_ge_vector *v) {
 }
 
 int main(void) {
+    static const unsigned char seed[32] = {
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+        17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+    };
+    secp256k1_hash_ctx hash_ctx;
+    secp256k1_ecmult_gen_context ecmult_gen_ctx;
     const size_t n_fe = sizeof(arith_fe_vectors) / sizeof(arith_fe_vectors[0]);
     const size_t n_scalar = sizeof(arith_scalar_vectors) / sizeof(arith_scalar_vectors[0]);
     const size_t n_ge = sizeof(arith_ge_vectors) / sizeof(arith_ge_vectors[0]);
@@ -520,8 +545,15 @@ int main(void) {
     for (i = 0; i < n_scalar; i++) {
         arith_test_scalar(&arith_scalar_vectors[i]);
     }
+    /* Run the group vectors without and with blinding of the generator multiplication. */
+    secp256k1_hash_ctx_init(&hash_ctx);
+    secp256k1_ecmult_gen_context_build(&ecmult_gen_ctx, &hash_ctx);
     for (i = 0; i < n_ge; i++) {
-        arith_test_ge(&arith_ge_vectors[i]);
+        arith_test_ge(&arith_ge_vectors[i], &ecmult_gen_ctx);
+    }
+    secp256k1_ecmult_gen_blind(&ecmult_gen_ctx, &hash_ctx, seed);
+    for (i = 0; i < n_ge; i++) {
+        arith_test_ge(&arith_ge_vectors[i], &ecmult_gen_ctx);
     }
     printf("%lu field, %lu scalar and %lu group vectors passed\n", (unsigned long)n_fe, (unsigned long)n_scalar, (unsigned long)n_ge);
     return EXIT_SUCCESS;

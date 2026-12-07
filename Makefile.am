@@ -159,7 +159,7 @@ TESTS += noverify_arith_tests
 noinst_PROGRAMS += noverify_arith_tests
 noverify_arith_tests_SOURCES = src/tests_arith.c
 noverify_arith_tests_CPPFLAGS = $(SECP_CONFIG_DEFINES)
-noverify_arith_tests_LDADD = $(COMMON_LIB)
+noverify_arith_tests_LDADD = $(COMMON_LIB) $(PRECOMPUTED_LIB)
 noverify_arith_tests_LDFLAGS = -static
 if !ENABLE_COVERAGE
 TESTS += arith_tests
