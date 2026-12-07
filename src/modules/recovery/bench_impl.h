@@ -11,25 +11,25 @@
 
 typedef struct {
     secp256k1_context *ctx;
-    unsigned char msg[32];
-    unsigned char sig[64];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
+    unsigned char sig[2 * SECP256K1_SCALAR_BYTES];
 } bench_recover_data;
 
 static void bench_recover(void* arg, int iters) {
     int i;
     bench_recover_data *data = (bench_recover_data*)arg;
     secp256k1_pubkey pubkey;
-    unsigned char pubkeyc[33];
+    unsigned char pubkeyc[SECP256K1_FE_BYTES + 1];
 
     for (i = 0; i < iters; i++) {
         int j;
-        size_t pubkeylen = 33;
+        size_t pubkeylen = SECP256K1_FE_BYTES + 1;
         secp256k1_ecdsa_recoverable_signature sig;
         CHECK(secp256k1_ecdsa_recoverable_signature_parse_compact(data->ctx, &sig, data->sig, i % 2));
         CHECK(secp256k1_ecdsa_recover(data->ctx, &pubkey, &sig, data->msg));
         CHECK(secp256k1_ec_pubkey_serialize(data->ctx, pubkeyc, &pubkeylen, &pubkey, SECP256K1_EC_COMPRESSED));
-        for (j = 0; j < 32; j++) {
-            data->sig[j + 32] = data->msg[j];    /* Move former message to S. */
+        for (j = 0; j < SECP256K1_SCALAR_BYTES; j++) {
+            data->sig[j + SECP256K1_SCALAR_BYTES] = data->msg[j];    /* Move former message to S. */
             data->msg[j] = data->sig[j];         /* Move former R to message. */
             data->sig[j] = pubkeyc[j + 1];       /* Move recovered pubkey X coordinate to R (which must be a valid X coordinate). */
         }
@@ -40,10 +40,10 @@ static void bench_recover_setup(void* arg) {
     int i;
     bench_recover_data *data = (bench_recover_data*)arg;
 
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data->msg[i] = 1 + i;
     }
-    for (i = 0; i < 64; i++) {
+    for (i = 0; i < 2 * SECP256K1_SCALAR_BYTES; i++) {
         data->sig[i] = 65 + i;
     }
 }

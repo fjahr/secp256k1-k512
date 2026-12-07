@@ -12,7 +12,7 @@
 typedef struct {
     const secp256k1_context *ctx;
     secp256k1_pubkey point;
-    unsigned char scalar[32];
+    unsigned char scalar[SECP256K1_SCALAR_BYTES];
 } bench_ecdh_data;
 
 static void bench_ecdh_setup(void* arg) {
@@ -26,7 +26,7 @@ static void bench_ecdh_setup(void* arg) {
         0xa2, 0xba, 0xd1, 0x84, 0xf8, 0x83, 0xc6, 0x9f
     };
 
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data->scalar[i] = i + 1;
     }
     CHECK(secp256k1_ec_pubkey_parse(data->ctx, &data->point, point, sizeof(point)) == 1);

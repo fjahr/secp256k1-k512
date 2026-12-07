@@ -260,17 +260,17 @@ static void bench_ecmult_multi_teardown(void* arg, int iters) {
 }
 
 static void generate_scalar(const secp256k1_context *ctx, uint32_t num, secp256k1_scalar* scalar) {
-    secp256k1_sha256 sha256;
+    secp256k1_curvehash sha256;
     unsigned char c[10] = {'e', 'c', 'm', 'u', 'l', 't', 0, 0, 0, 0};
-    unsigned char buf[32];
+    unsigned char buf[SECP256K1_SCALAR_BYTES];
     int overflow = 0;
     c[6] = num;
     c[7] = num >> 8;
     c[8] = num >> 16;
     c[9] = num >> 24;
-    secp256k1_sha256_initialize(&sha256);
-    secp256k1_sha256_write(&ctx->hash_ctx, &sha256, c, sizeof(c));
-    secp256k1_sha256_finalize(&ctx->hash_ctx, &sha256, buf);
+    secp256k1_curvehash_initialize(&sha256);
+    secp256k1_curvehash_write(&ctx->hash_ctx, &sha256, c, sizeof(c));
+    secp256k1_curvehash_finalize(&ctx->hash_ctx, &sha256, buf);
     secp256k1_scalar_set_b32(scalar, buf, &overflow);
     CHECK(!overflow);
 }

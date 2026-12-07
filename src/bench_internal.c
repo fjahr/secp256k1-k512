@@ -43,8 +43,8 @@ typedef struct {
     secp256k1_fe fe[4];
     secp256k1_ge ge[2];
     secp256k1_gej gej[2];
-    unsigned char data[64];
-    int wnaf[256];
+    unsigned char data[2 * SECP256K1_FE_BYTES];
+    int wnaf[SECP256K1_CURVE_BITS];
 } bench_inv;
 
 static void bench_setup(void* arg) {
@@ -98,8 +98,8 @@ static void bench_setup(void* arg) {
     secp256k1_gej_rescale(&data->gej[0], &data->fe[2]);
     secp256k1_gej_set_ge(&data->gej[1], &data->ge[1]);
     secp256k1_gej_rescale(&data->gej[1], &data->fe[3]);
-    memcpy(data->data, init[0], 32);
-    memcpy(data->data + 32, init[1], 32);
+    memcpy(data->data, init[0], SECP256K1_FE_BYTES);
+    memcpy(data->data + SECP256K1_FE_BYTES, init[1], SECP256K1_FE_BYTES);
 }
 
 static void bench_scalar_add(void* arg, int iters) {
@@ -348,11 +348,11 @@ static void bench_ecmult_wnaf(void* arg, int iters) {
     bench_inv *data = (bench_inv*)arg;
 
     for (i = 0; i < iters; i++) {
-        bits += secp256k1_ecmult_wnaf(data->wnaf, 256, &data->scalar[0], WINDOW_A);
+        bits += secp256k1_ecmult_wnaf(data->wnaf, SECP256K1_CURVE_BITS, &data->scalar[0], WINDOW_A);
         overflow += secp256k1_scalar_add(&data->scalar[0], &data->scalar[0], &data->scalar[1]);
     }
     CHECK(overflow >= 0);
-    CHECK(bits <= 256*iters);
+    CHECK(bits <= SECP256K1_CURVE_BITS*iters);
 }
 
 static void bench_sha256(void* arg, int iters) {

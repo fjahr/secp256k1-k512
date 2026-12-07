@@ -83,11 +83,11 @@ static void help(const char *executable_path, int default_iters) {
 
 typedef struct {
     secp256k1_context *ctx;
-    unsigned char msg[32];
-    unsigned char key[32];
-    unsigned char sig[72];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
+    unsigned char key[SECP256K1_SCALAR_BYTES];
+    unsigned char sig[2 * SECP256K1_SCALAR_BYTES + 8];
     size_t siglen;
-    unsigned char pubkey[33];
+    unsigned char pubkey[SECP256K1_FE_BYTES + 1];
     size_t pubkeylen;
 } bench_data;
 
@@ -114,10 +114,10 @@ static void bench_sign_setup(void* arg) {
     int i;
     bench_data *data = (bench_data*)arg;
 
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data->msg[i] = i + 1;
     }
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data->key[i] = i + 65;
     }
 }
@@ -126,16 +126,16 @@ static void bench_sign_run(void* arg, int iters) {
     int i;
     bench_data *data = (bench_data*)arg;
 
-    unsigned char sig[74];
+    unsigned char sig[2 * SECP256K1_SCALAR_BYTES + 10];
     for (i = 0; i < iters; i++) {
-        size_t siglen = 74;
+        size_t siglen = 2 * SECP256K1_SCALAR_BYTES + 10;
         int j;
         secp256k1_ecdsa_signature signature;
         CHECK(secp256k1_ecdsa_sign(data->ctx, &signature, data->msg, data->key, NULL, NULL));
         CHECK(secp256k1_ecdsa_signature_serialize_der(data->ctx, sig, &siglen, &signature));
-        for (j = 0; j < 32; j++) {
+        for (j = 0; j < SECP256K1_SCALAR_BYTES; j++) {
             data->msg[j] = sig[j];
-            data->key[j] = sig[j + 32];
+            data->key[j] = sig[j + SECP256K1_SCALAR_BYTES];
         }
     }
 }
@@ -144,7 +144,7 @@ static void bench_keygen_setup(void* arg) {
     int i;
     bench_data *data = (bench_data*)arg;
 
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data->key[i] = i + 65;
     }
 }
@@ -154,12 +154,12 @@ static void bench_keygen_run(void *arg, int iters) {
     bench_data *data = (bench_data*)arg;
 
     for (i = 0; i < iters; i++) {
-        unsigned char pub33[33];
-        size_t len = 33;
+        unsigned char pub33[SECP256K1_FE_BYTES + 1];
+        size_t len = SECP256K1_FE_BYTES + 1;
         secp256k1_pubkey pubkey;
         CHECK(secp256k1_ec_pubkey_create(data->ctx, &pubkey, data->key));
         CHECK(secp256k1_ec_pubkey_serialize(data->ctx, pub33, &len, &pubkey, SECP256K1_EC_COMPRESSED));
-        memcpy(data->key, pub33 + 1, 32);
+        memcpy(data->key, pub33 + 1, SECP256K1_SCALAR_BYTES);
     }
 }
 
@@ -267,17 +267,17 @@ int main(int argc, char** argv) {
     /* ECDSA benchmark */
     data.ctx = secp256k1_context_create(SECP256K1_CONTEXT_NONE);
 
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data.msg[i] = 1 + i;
     }
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         data.key[i] = 33 + i;
     }
-    data.siglen = 72;
+    data.siglen = 2 * SECP256K1_SCALAR_BYTES + 8;
     CHECK(secp256k1_ecdsa_sign(data.ctx, &sig, data.msg, data.key, NULL, NULL));
     CHECK(secp256k1_ecdsa_signature_serialize_der(data.ctx, data.sig, &data.siglen, &sig));
     CHECK(secp256k1_ec_pubkey_create(data.ctx, &pubkey, data.key));
-    data.pubkeylen = 33;
+    data.pubkeylen = SECP256K1_FE_BYTES + 1;
     CHECK(secp256k1_ec_pubkey_serialize(data.ctx, data.pubkey, &data.pubkeylen, &pubkey, SECP256K1_EC_COMPRESSED) == 1);
 
     print_output_table_header_row();

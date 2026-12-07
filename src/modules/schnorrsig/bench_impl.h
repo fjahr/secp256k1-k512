@@ -25,7 +25,7 @@ static void bench_schnorrsig_sign(void* arg, int iters) {
     bench_schnorrsig_data *data = (bench_schnorrsig_data *)arg;
     int i;
     unsigned char msg[MSGLEN] = {0};
-    unsigned char sig[64];
+    unsigned char sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
 
     for (i = 0; i < iters; i++) {
         msg[0] = i;
@@ -58,18 +58,18 @@ static void run_schnorrsig_bench(int iters, int argc, char** argv) {
 
     CHECK(MSGLEN >= 4);
     for (i = 0; i < iters; i++) {
-        unsigned char sk[32];
+        unsigned char sk[SECP256K1_SCALAR_BYTES];
         unsigned char *msg = malloc(MSGLEN);
-        unsigned char *sig = malloc(64);
+        unsigned char *sig = malloc(SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES);
         secp256k1_keypair *keypair = malloc(sizeof(*keypair));
-        unsigned char *pk_char = malloc(32);
+        unsigned char *pk_char = malloc(SECP256K1_FE_BYTES);
         secp256k1_xonly_pubkey pk;
         msg[0] = sk[0] = i;
         msg[1] = sk[1] = i >> 8;
         msg[2] = sk[2] = i >> 16;
         msg[3] = sk[3] = i >> 24;
         memset(&msg[4], 'm', MSGLEN - 4);
-        memset(&sk[4], 's', 28);
+        memset(&sk[4], 's', SECP256K1_SCALAR_BYTES - 4);
 
         data.keypairs[i] = keypair;
         data.pk[i] = pk_char;
