@@ -23,7 +23,7 @@
 typedef struct {
     secp256k1_context *ctx;
     secp256k1_pubkey spend_pubkey;
-    unsigned char scan_key[32];
+    unsigned char scan_key[SECP256K1_SCALAR_BYTES];
     secp256k1_xonly_pubkey *tx_outputs;
     secp256k1_xonly_pubkey **tx_outputs_ptrs;
     secp256k1_xonly_pubkey tx_inputs[SP_BENCH_MAX_INPUTS];
@@ -31,15 +31,15 @@ typedef struct {
     secp256k1_silentpayments_found_output *found_outputs;
     secp256k1_silentpayments_found_output **found_outputs_ptrs;
     unsigned char smallest_outpoint[36];
-    unsigned char label[33];
-    unsigned char label_tweak[32];
+    unsigned char label[SECP256K1_FE_BYTES + 1];
+    unsigned char label_tweak[SECP256K1_SCALAR_BYTES];
     int num_outputs;
     int num_matches;
 } bench_silentpayments_data;
 
 const unsigned char* label_lookup(const unsigned char* key, const void* cache_ptr) {
     bench_silentpayments_data *data = (bench_silentpayments_data*)cache_ptr;
-    if (memcmp(key, data->label, 33) == 0) {
+    if (memcmp(key, data->label, SECP256K1_FE_BYTES + 1) == 0) {
         return data->label_tweak;
     }
     return NULL;
@@ -60,17 +60,17 @@ static void bench_silentpayments_scan_setup(void* arg) {
         0x63,0x7f,0xe0,0x5d,0xd0,0xfa,0x37,0x3b,
         0xd8,0x20,0xe6,0x64,0xd3,0x72,0xde,0x9a,0x01
     };
-    const unsigned char scan_key[32] = {
+    const unsigned char scan_key[SECP256K1_SCALAR_BYTES] = {
         0xa8,0x90,0x54,0xc9,0x5b,0xe3,0xc3,0x01,
         0x56,0x65,0x74,0xf2,0xaa,0x93,0xad,0xe0,
         0x51,0x85,0x09,0x03,0xa6,0x9c,0xbd,0xd1,
         0xd4,0x7e,0xae,0x26,0x3d,0x7b,0xc0,0x31
     };
-    unsigned char scalar[32];
+    unsigned char scalar[SECP256K1_SCALAR_BYTES];
     secp256k1_keypair input_keypair;
-    size_t pubkeylen = 33;
+    size_t pubkeylen = SECP256K1_FE_BYTES + 1;
 
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         scalar[i] = i + 1;
     }
     /* Create the first input public key for the full scan from the scalar. */
@@ -78,7 +78,7 @@ static void bench_silentpayments_scan_setup(void* arg) {
     CHECK(secp256k1_keypair_xonly_pub(data->ctx, &data->tx_inputs[0], NULL, &input_keypair));
     data->tx_inputs_ptrs[0] = &data->tx_inputs[0];
     CHECK(secp256k1_ec_pubkey_parse(data->ctx, &data->spend_pubkey, spend_pubkey, pubkeylen));
-    memcpy(data->scan_key, scan_key, 32);
+    memcpy(data->scan_key, scan_key, SECP256K1_SCALAR_BYTES);
     memcpy(data->smallest_outpoint, smallest_outpoint, 36);
 
     /* prepare transaction outputs for the "worst-case scanning attack",
@@ -88,7 +88,7 @@ static void bench_silentpayments_scan_setup(void* arg) {
         const secp256k1_silentpayments_recipient **recipients_ptrs = malloc(sizeof(secp256k1_silentpayments_recipient*) * data->num_outputs);
         const secp256k1_keypair *keypairs_ptrs[SP_BENCH_MAX_INPUTS];
         secp256k1_pubkey scan_pubkey, other_scan_pubkey;
-        unsigned char other_scan_seckey[32] = {99};
+        unsigned char other_scan_seckey[SECP256K1_SCALAR_BYTES] = {99};
         secp256k1_silentpayments_label label;
         secp256k1_pubkey labeled_spend_pubkey;
         int index_first_k;
@@ -118,8 +118,8 @@ static void bench_silentpayments_scan_setup(void* arg) {
             if (i >= index_first_k) {
                 recipients[i].scan_pubkey = scan_pubkey;
             } else {
-                unsigned char tweak[32] = {0};
-                tweak[31] = 1;
+                unsigned char tweak[SECP256K1_SCALAR_BYTES] = {0};
+                tweak[SECP256K1_SCALAR_BYTES - 1] = 1;
                 /* tweak non-match scan pubkey in order to create single-recipient groups
                  * (we want to avoid running into the recipient group protocol limit) */
                 CHECK(secp256k1_ec_pubkey_tweak_add(data->ctx, &other_scan_pubkey, tweak));

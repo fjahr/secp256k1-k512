@@ -26,13 +26,13 @@ static unsigned char smallest_outpoint[36] = {
     0xad, 0x57, 0xcf, 0x83, 0x87, 0x63, 0x9d, 0x3b, 0x40,
     0x96, 0xc5, 0x4f, 0x18, 0xf4, 0x00, 0x00, 0x00, 0x00
 };
-static unsigned char bob_scan_key[32] = {
+static unsigned char bob_scan_key[SECP256K1_CURVE_BITS / 8] = {
     0xa8, 0x90, 0x54, 0xc9, 0x5b, 0xe3, 0xc3, 0x01,
     0x56, 0x65, 0x74, 0xf2, 0xaa, 0x93, 0xad, 0xe0,
     0x51, 0x85, 0x09, 0x03, 0xa6, 0x9c, 0xbd, 0xd1,
     0xd4, 0x7e, 0xae, 0x26, 0x3d, 0x7b, 0xc0, 0x31
 };
-static unsigned char bob_spend_key[32] = {
+static unsigned char bob_spend_key[SECP256K1_CURVE_BITS / 8] = {
     0x9d, 0x6a, 0xd8, 0x55, 0xce, 0x34, 0x17, 0xef,
     0x84, 0xe8, 0x36, 0x89, 0x2e, 0x5a, 0x56, 0x39,
     0x2b, 0xfb, 0xa0, 0x5f, 0xa5, 0xd9, 0x7c, 0xce,
@@ -52,7 +52,7 @@ static unsigned char bob_scan_and_spend_pubkeys[2][33] = {
         0x6c, 0xab, 0x90, 0x48, 0x4d, 0xcd, 0x8f, 0xcf, 0x36
     }
 };
-static unsigned char carol_scan_key[32] = {
+static unsigned char carol_scan_key[SECP256K1_CURVE_BITS / 8] = {
     0x04, 0xb2, 0xa4, 0x11, 0x63, 0x5c, 0x09, 0x77,
     0x59, 0xaa, 0xcd, 0x0f, 0x00, 0x5a, 0x4c, 0x82,
     0xc8, 0xc9, 0x28, 0x62, 0xc6, 0xfc, 0x28, 0x4b,
@@ -89,8 +89,8 @@ static unsigned char carol_address[2][33] = {
  */
 
 struct label_cache_entry {
-    unsigned char label[33];
-    unsigned char label_tweak[32];
+    unsigned char label[SECP256K1_CURVE_BITS / 8 + 1];
+    unsigned char label_tweak[SECP256K1_CURVE_BITS / 8];
 };
 
 struct labels_cache {
@@ -105,7 +105,7 @@ const unsigned char* label_lookup(
     const struct labels_cache* cache = (const struct labels_cache*)cache_ptr;
     size_t i;
     for (i = 0; i < cache->entries_used; i++) {
-        if (memcmp(cache->entries[i].label, label33, 33) == 0) {
+        if (memcmp(cache->entries[i].label, label33, SECP256K1_CURVE_BITS / 8 + 1) == 0) {
             return cache->entries[i].label_tweak;
         }
     }
@@ -114,7 +114,7 @@ const unsigned char* label_lookup(
 
 int main(void) {
     unsigned char randomize[32];
-    unsigned char serialized_xonly[32];
+    unsigned char serialized_xonly[SECP256K1_CURVE_BITS / 8];
     secp256k1_xonly_pubkey tx_inputs[N_INPUTS];
     const secp256k1_xonly_pubkey *tx_input_ptrs[N_INPUTS];
     secp256k1_xonly_pubkey tx_outputs[N_OUTPUTS];
@@ -124,7 +124,7 @@ int main(void) {
     secp256k1_silentpayments_prevouts_summary prevouts_summary;
     secp256k1_pubkey unlabeled_spend_pubkey;
     struct labels_cache bob_labels_cache;
-    unsigned char bob_address[2][33];
+    unsigned char bob_address[2][SECP256K1_CURVE_BITS / 8 + 1];
     int ret;
     size_t i;
     uint32_t n_found_outputs;
@@ -152,7 +152,7 @@ int main(void) {
 
     /*** Create a labeled Silent Payments address (Bob) ***/
     {
-        size_t len = 33;
+        size_t len = SECP256K1_CURVE_BITS / 8 + 1;
         secp256k1_silentpayments_label label;
         secp256k1_pubkey labeled_spend_pubkey;
         /* Per BIP-352, the label integer value m = 0 is reserved for the receiver's own
@@ -163,7 +163,7 @@ int main(void) {
         ret = secp256k1_ec_pubkey_parse(ctx,
             &unlabeled_spend_pubkey,
             bob_scan_and_spend_pubkeys[1],
-            33
+            SECP256K1_CURVE_BITS / 8 + 1
         );
         assert(ret);
         /* Create a (label_tweak, label) pair and add them to the labels cache.
@@ -192,7 +192,7 @@ int main(void) {
             printf("Something went wrong, event with negligible probability happened.\n");
             return EXIT_FAILURE;
         }
-        memcpy(bob_address[0], bob_scan_and_spend_pubkeys[0], 33);
+        memcpy(bob_address[0], bob_scan_and_spend_pubkeys[0], SECP256K1_CURVE_BITS / 8 + 1);
         ret = secp256k1_ec_pubkey_serialize(ctx,
             bob_address[1],
             &len,
@@ -209,8 +209,8 @@ int main(void) {
         const secp256k1_silentpayments_recipient *recipient_ptrs[N_OUTPUTS];
         /* 2D array for holding multiple public key pairs. The second index, i.e., [2],
          * is to represent the spend and scan public keys. */
-        unsigned char (*sp_addresses[N_OUTPUTS])[2][33];
-        unsigned char seckey[32];
+        unsigned char (*sp_addresses[N_OUTPUTS])[2][SECP256K1_CURVE_BITS / 8 + 1];
+        unsigned char seckey[SECP256K1_CURVE_BITS / 8];
 
         /*** Generate secret keys for the sender ***
          *
@@ -266,12 +266,12 @@ int main(void) {
             ret = secp256k1_ec_pubkey_parse(ctx,
                 &recipients[i].scan_pubkey,
                 (*(sp_addresses[i]))[0],
-                33
+                SECP256K1_CURVE_BITS / 8 + 1
             );
             ret &= secp256k1_ec_pubkey_parse(ctx,
                 &recipients[i].spend_pubkey,
                 (*(sp_addresses[i]))[1],
-                33
+                SECP256K1_CURVE_BITS / 8 + 1
             );
             if (!ret) {
                 printf("Something went wrong, this is not a valid Silent Payments address.\n");
@@ -364,7 +364,7 @@ int main(void) {
             if (n_found_outputs > 0) {
                 secp256k1_keypair kp;
                 secp256k1_xonly_pubkey xonly_output;
-                unsigned char full_seckey[32];
+                unsigned char full_seckey[SECP256K1_CURVE_BITS / 8];
 
                 printf("\n");
                 printf("Bob found the following outputs: \n");
@@ -389,7 +389,7 @@ int main(void) {
                      * in the transaction. For a full example on signing for a taproot ouput,
                      * see `examples/schnorr.c`.
                      */
-                    memcpy(&full_seckey, &bob_spend_key, 32);
+                    memcpy(&full_seckey, &bob_spend_key, SECP256K1_CURVE_BITS / 8);
                     ret = secp256k1_ec_seckey_tweak_add(ctx, full_seckey, found_outputs[i].tweak);
                     ret &= secp256k1_keypair_create(ctx, &kp, full_seckey);
                     ret &= secp256k1_keypair_xonly_pub(
@@ -421,7 +421,7 @@ int main(void) {
             ret = secp256k1_ec_pubkey_parse(ctx,
                 &unlabeled_spend_pubkey,
                 carol_address[1],
-                33
+                SECP256K1_CURVE_BITS / 8 + 1
             );
             assert(ret);
 

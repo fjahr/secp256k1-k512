@@ -47,7 +47,7 @@ static int label_lookups;
 
 static const unsigned char *label_lookup_none(const unsigned char *label33, const void *label_context) {
     (void)label_context;
-    SECP256K1_CHECKMEM_CHECK(label33, 33);
+    SECP256K1_CHECKMEM_CHECK(label33, SECP256K1_CURVE_BITS / 8 + 1);
     label_lookups++;
     return NULL;
 }
@@ -137,7 +137,7 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
     uint32_t n_found_outputs;
     const secp256k1_xonly_pubkey *tx_outputs[2];
     secp256k1_silentpayments_prevouts_summary prevouts_summary;
-    unsigned char label_tweak[32] = { 0 };
+    unsigned char label_tweak[SECP256K1_CURVE_BITS / 8] = { 0 };
     secp256k1_xonly_pubkey sp_xonly_pubkey;
     const secp256k1_xonly_pubkey *sp_xonly_pubkeys[1];
     secp256k1_pubkey sp_pubkey;
@@ -347,7 +347,7 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
 #endif
 
 #ifdef ENABLE_MODULE_SILENTPAYMENTS
-    SECP256K1_CHECKMEM_DEFINE(key, 32);
+    SECP256K1_CHECKMEM_DEFINE(key, SECP256K1_CURVE_BITS / 8);
 
     generated_outputs[0] = &generated_output;
 
@@ -359,7 +359,7 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
     recipients[0] = &recipient;
 
     /* Set up secret keys */
-    SECP256K1_CHECKMEM_UNDEFINE(key, 32);
+    SECP256K1_CHECKMEM_UNDEFINE(key, SECP256K1_CURVE_BITS / 8);
     ret = secp256k1_keypair_create(ctx, &sp_keypair, key);
     SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
     CHECK(ret);
