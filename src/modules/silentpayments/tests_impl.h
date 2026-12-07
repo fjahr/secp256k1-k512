@@ -998,6 +998,7 @@ void run_silentpayments_test_vector_receive(const struct bip352_test_vector *tes
     CHECK(n_found == subtest->num_found_output_pubkeys);
 }
 
+#if SECP256K1_CURVE_BITS == 256
 static void silentpayments_sha256_tag_test(void) {
     secp256k1_sha256 sha;
     {
@@ -1019,6 +1020,7 @@ static void silentpayments_sha256_tag_test(void) {
         test_sha256_tag_midstate(&CTX->hash_ctx, &sha, tag, sizeof(tag));
     }
 }
+#endif
 
 
 void run_silentpayments_test_vectors(void) {
@@ -1042,7 +1044,9 @@ static const struct tf_test_entry tests_silentpayments[] = {
     CASE1(test_recipient_scan_label_precedes_direct_match),
     CASE1(test_recipient_scan_label_batch_index),
     CASE1(run_silentpayments_test_vectors),
+#if SECP256K1_CURVE_BITS == 256
     CASE1(silentpayments_sha256_tag_test),
+#endif
 };
 
 #endif
