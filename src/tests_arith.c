@@ -22,15 +22,7 @@
 #include "util.h"
 #include "int128_impl.h"
 #include "field_impl.h"
-
-/* The scalar is not implemented for the 512-bit curve yet. */
-#if SECP256K1_CURVE_BITS == 512
-#define ARITH_NO_SCALAR
-#endif
-
-#ifndef ARITH_NO_SCALAR
 #include "scalar_impl.h"
-#endif
 
 /* The length in bytes of a serialized field element or scalar. */
 #define ARITH_BYTES (SECP256K1_CURVE_BITS / 8)
@@ -237,7 +229,6 @@ static void arith_test_fe(const struct arith_fe_vector *v) {
     arith_check_fe(&r, v->a_mod);
 }
 
-#ifndef ARITH_NO_SCALAR
 static void arith_check_scalar(const secp256k1_scalar *x, const char *hex) {
     unsigned char expected[ARITH_BYTES], got[ARITH_BYTES];
 
@@ -356,7 +347,6 @@ static void arith_test_scalar(const struct arith_scalar_vector *v) {
     secp256k1_scalar_cmov(&r, &a, 1);
     arith_check_scalar(&r, v->a_mod);
 }
-#endif
 
 int main(void) {
     const size_t n_fe = sizeof(arith_fe_vectors) / sizeof(arith_fe_vectors[0]);
@@ -366,13 +356,9 @@ int main(void) {
     for (i = 0; i < n_fe; i++) {
         arith_test_fe(&arith_fe_vectors[i]);
     }
-#ifndef ARITH_NO_SCALAR
     for (i = 0; i < n_scalar; i++) {
         arith_test_scalar(&arith_scalar_vectors[i]);
     }
     printf("%lu field vectors and %lu scalar vectors passed\n", (unsigned long)n_fe, (unsigned long)n_scalar);
-#else
-    printf("%lu field vectors passed, %lu scalar vectors skipped\n", (unsigned long)n_fe, (unsigned long)n_scalar);
-#endif
     return EXIT_SUCCESS;
 }

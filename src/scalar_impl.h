@@ -16,6 +16,8 @@
 
 #if defined(EXHAUSTIVE_TEST_ORDER)
 #include "scalar_low_impl.h"
+#elif SECP256K1_CURVE_BITS == 512
+#include "scalar_8x64_impl.h"
 #elif defined(SECP256K1_WIDEMUL_INT128)
 #include "scalar_4x64_impl.h"
 #elif defined(SECP256K1_WIDEMUL_INT64)
@@ -76,6 +78,8 @@ static void secp256k1_scalar_split_lambda(secp256k1_scalar * SECP256K1_RESTRICT 
     SECP256K1_SCALAR_VERIFY(r1);
     SECP256K1_SCALAR_VERIFY(r2);
 }
+#elif SECP256K1_CURVE_BITS == 512
+#include "scalar_k512_impl.h"
 #else
 /**
  * The Secp256k1 curve has an endomorphism, where lambda * (x, y) = (beta * x, y), where

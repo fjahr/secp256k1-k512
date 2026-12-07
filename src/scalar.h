@@ -9,12 +9,10 @@
 
 #include "util.h"
 
-#if SECP256K1_CURVE_BITS != 256
-#error "The scalar is not implemented for this curve yet"
-#endif
-
 #if defined(EXHAUSTIVE_TEST_ORDER)
 #include "scalar_low.h"
+#elif SECP256K1_CURVE_BITS == 512
+#include "scalar_8x64.h"
 #elif defined(SECP256K1_WIDEMUL_INT128)
 #include "scalar_4x64.h"
 #elif defined(SECP256K1_WIDEMUL_INT64)
