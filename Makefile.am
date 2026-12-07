@@ -86,6 +86,7 @@ noinst_HEADERS += src/wycheproof/ecdsa_secp256k1_sha256_bitcoin_test.h
 noinst_HEADERS += src/tests_arith_vectors_256.h
 noinst_HEADERS += src/tests_arith_vectors_512.h
 noinst_HEADERS += src/tests_vectors_k512.h
+noinst_HEADERS += src/tests_k512_impl.h
 noinst_HEADERS += src/hsort.h
 noinst_HEADERS += src/hsort_impl.h
 noinst_HEADERS += contrib/lax_der_parsing.h

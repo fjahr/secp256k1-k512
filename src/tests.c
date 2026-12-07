@@ -43,6 +43,9 @@
 #endif
 #include "int128_impl.h"
 #endif
+#if SECP256K1_CURVE_BITS == 512
+#include "tests_vectors_k512.h"
+#endif
 
 #if defined(__GNUC__)
 # pragma GCC diagnostic push
@@ -2345,7 +2348,11 @@ static void scalar_test(void) {
         secp256k1_scalar b;
         int i;
         /* Test add_bit. */
+#if SECP256K1_CURVE_BITS == 256
         int bit = testrand_bits(8);
+#else
+        int bit = testrand_int(SECP256K1_CURVE_BITS);
+#endif
         secp256k1_scalar_set_int(&b, 1);
         CHECK(secp256k1_scalar_is_one(&b));
         for (i = 0; i < bit; i++) {
@@ -2451,6 +2458,12 @@ static void run_scalar_set_b32_seckey_tests(void) {
 
 static void test_scalar_check_overflow(void) {
     secp256k1_scalar s;
+#if SECP256K1_CURVE_BITS == 512
+    const secp256k1_scalar n_minus_1 = SECP256K1_TESTS_K512_ORDER_MINUS_1;
+    const secp256k1_scalar n = SECP256K1_TESTS_K512_ORDER;
+    const secp256k1_scalar n_plus_1 = SECP256K1_TESTS_K512_ORDER_PLUS_1;
+    const secp256k1_scalar max = SECP256K1_TESTS_K512_SCALAR_MAX;
+#else
     const secp256k1_scalar n_minus_1 = SECP256K1_SCALAR_CONST(
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFEUL,
         0xBAAEDCE6UL, 0xAF48A03BUL, 0xBFD25E8CUL, 0xD0364140UL
@@ -2467,6 +2480,7 @@ static void test_scalar_check_overflow(void) {
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL
     );
+#endif
 
     int i;
 
@@ -3168,6 +3182,11 @@ static void run_fe_equal_magnitude_boundaries(void) {
 }
 
 static void run_field_convert(void) {
+#if SECP256K1_CURVE_BITS == 512
+    static const unsigned char b32[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_CONVERT_BYTES;
+    static const secp256k1_fe_storage fes = SECP256K1_TESTS_K512_CONVERT_FE_STORAGE;
+    static const secp256k1_fe fe = SECP256K1_TESTS_K512_CONVERT_FE;
+#else
     static const unsigned char b32[32] = {
         0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
         0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
@@ -3182,6 +3201,7 @@ static void run_field_convert(void) {
         0x00010203UL, 0x04050607UL, 0x11121314UL, 0x15161718UL,
         0x22232425UL, 0x26272829UL, 0x33343536UL, 0x37383940UL
     );
+#endif
     secp256k1_fe fe2;
     unsigned char b322[SECP256K1_FE_BYTES];
     secp256k1_fe_storage fes2;
@@ -3199,12 +3219,16 @@ static void run_field_convert(void) {
 
 static void run_field_be32_overflow(void) {
     {
+#if SECP256K1_CURVE_BITS == 512
+        static const unsigned char zero_overflow[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_FIELD_PRIME_BYTES;
+#else
         static const unsigned char zero_overflow[32] = {
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
             0xFF, 0xFF, 0xFF, 0xFE, 0xFF, 0xFF, 0xFC, 0x2F,
         };
+#endif
         static const unsigned char zero[SECP256K1_FE_BYTES] = { 0x00 };
         unsigned char out[SECP256K1_FE_BYTES];
         secp256k1_fe fe;
@@ -3217,6 +3241,10 @@ static void run_field_be32_overflow(void) {
         CHECK(memcmp(out, zero, sizeof(out)) == 0);
     }
     {
+#if SECP256K1_CURVE_BITS == 512
+        static const unsigned char one_overflow[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_FIELD_PRIME_PLUS_1_BYTES;
+        static const unsigned char one[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_ONE_BYTES;
+#else
         static const unsigned char one_overflow[32] = {
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -3229,6 +3257,7 @@ static void run_field_be32_overflow(void) {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
         };
+#endif
         unsigned char out[SECP256K1_FE_BYTES];
         secp256k1_fe fe;
         CHECK(secp256k1_fe_set_b32_limit(&fe, one_overflow) == 0);
@@ -3239,6 +3268,10 @@ static void run_field_be32_overflow(void) {
         CHECK(memcmp(out, one, sizeof(out)) == 0);
     }
     {
+#if SECP256K1_CURVE_BITS == 512
+        static const unsigned char ff_overflow[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_ALL_ONES_BYTES;
+        static const unsigned char ff[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_ALL_ONES_REDUCED_BYTES;
+#else
         static const unsigned char ff_overflow[32] = {
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -3251,9 +3284,14 @@ static void run_field_be32_overflow(void) {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x03, 0xD0,
         };
+#endif
         unsigned char out[SECP256K1_FE_BYTES];
         secp256k1_fe fe;
+#if SECP256K1_CURVE_BITS == 512
+        const secp256k1_fe fe_ff = SECP256K1_TESTS_K512_ALL_ONES_REDUCED_FE;
+#else
         const secp256k1_fe fe_ff = SECP256K1_FE_CONST(0, 0, 0, 0, 0, 0, 0x01, 0x000003d0);
+#endif
         CHECK(secp256k1_fe_set_b32_limit(&fe, ff_overflow) == 0);
         secp256k1_fe_set_b32_mod(&fe, ff_overflow);
         secp256k1_fe_normalize(&fe);
@@ -3427,6 +3465,9 @@ static void run_field_misc(void) {
     }
 }
 
+#if SECP256K1_CURVE_BITS == 512
+#include "tests_k512_impl.h"
+#else
 static void test_fe_mul(const secp256k1_fe* a, const secp256k1_fe* b, int use_sqr)
 {
     secp256k1_fe c, an, bn;
@@ -3469,6 +3510,7 @@ static void test_fe_mul(const secp256k1_fe* a, const secp256k1_fe* b, int use_sq
     /* Compare */
     CHECK(memcmp(t16, c16, 32) == 0);
 }
+#endif
 
 static void run_fe_mul(void) {
     int i;
@@ -3572,6 +3614,10 @@ static void run_sqrt(void) {
 
 /***** FIELD/SCALAR INVERSE TESTS *****/
 
+#if SECP256K1_CURVE_BITS == 512
+static const secp256k1_scalar scalar_minus_one = SECP256K1_TESTS_K512_ORDER_MINUS_1;
+static const secp256k1_fe fe_minus_one = SECP256K1_TESTS_K512_FIELD_PRIME_MINUS_1;
+#else
 static const secp256k1_scalar scalar_minus_one = SECP256K1_SCALAR_CONST(
     0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE,
     0xBAAEDCE6, 0xAF48A03B, 0xBFD25E8C, 0xD0364140
@@ -3581,6 +3627,7 @@ static const secp256k1_fe fe_minus_one = SECP256K1_FE_CONST(
     0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
     0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFC2E
 );
+#endif
 
 /* These tests test the following identities:
  *
@@ -4295,6 +4342,11 @@ static void test_add_neg_y_diff_x(void) {
      * print("    Q: %x %x" % Q.xy())
      * print("P + Q: %x %x" % (P + Q).xy())
      */
+#if SECP256K1_CURVE_BITS == 512
+    secp256k1_gej aj = SECP256K1_TESTS_K512_BAD_PAIR_P;
+    secp256k1_gej bj = SECP256K1_TESTS_K512_BAD_PAIR_Q;
+    secp256k1_gej sumj = SECP256K1_TESTS_K512_BAD_PAIR_SUM;
+#else
     secp256k1_gej aj = SECP256K1_GEJ_CONST(
         0x8d24cd95, 0x0a355af1, 0x3c543505, 0x44238d30,
         0x0643d79f, 0x05a59614, 0x2f8ec030, 0xd58977cb,
@@ -4313,6 +4365,7 @@ static void test_add_neg_y_diff_x(void) {
         0x5f6409c2, 0x2ce01f2b, 0x511fd375, 0x25071d08,
         0xda651801, 0x70e95caf, 0x8f0d893c, 0xbed8fbbe
     );
+#endif
     secp256k1_ge b;
     secp256k1_gej resj;
     secp256k1_ge res;
@@ -4563,6 +4616,11 @@ static void run_ecmult_pre_g(void) {
 }
 
 static void run_ecmult_chain(void) {
+#if SECP256K1_CURVE_BITS == 512
+    secp256k1_gej a = SECP256K1_TESTS_K512_CHAIN_A;
+    secp256k1_scalar xn = SECP256K1_TESTS_K512_CHAIN_XN;
+    secp256k1_scalar gn = SECP256K1_TESTS_K512_CHAIN_GN;
+#else
     /* random starting point A (on the curve) */
     secp256k1_gej a = SECP256K1_GEJ_CONST(
         0x8b30bbe9, 0xae2a9906, 0x96b22f67, 0x0709dff3,
@@ -4579,6 +4637,7 @@ static void run_ecmult_chain(void) {
         0xa1e58d22, 0x553dcd42, 0xb2398062, 0x5d4c57a9,
         0x6e9323d4, 0x2b3152e5, 0xca2c3990, 0xedc7c9de
     );
+#endif
     /* two small multipliers to be applied to xn and gn in every iteration: */
     static const secp256k1_scalar xf = SECP256K1_SCALAR_CONST(0, 0, 0, 0, 0, 0, 0, 0x1337);
     static const secp256k1_scalar gf = SECP256K1_SCALAR_CONST(0, 0, 0, 0, 0, 0, 0, 0x7113);
@@ -4607,12 +4666,16 @@ static void run_ecmult_chain(void) {
         /* verify */
         if (i == 19999) {
             /* expected result after 19999 iterations */
+#if SECP256K1_CURVE_BITS == 512
+            secp256k1_gej rp = SECP256K1_TESTS_K512_CHAIN_RESULT;
+#else
             secp256k1_gej rp = SECP256K1_GEJ_CONST(
                 0xD6E96687, 0xF9B10D09, 0x2A6F3543, 0x9D86CEBE,
                 0xA4535D0D, 0x409F5358, 0x6440BD74, 0xB933E830,
                 0xB95CBCA2, 0xC77DA786, 0x539BE8FD, 0x53354D2D,
                 0x3B4F566A, 0xE6580454, 0x07ED6015, 0xEE1B2A88
             );
+#endif
             CHECK(secp256k1_gej_eq_var(&rp, &x));
         }
     }
@@ -4740,10 +4803,14 @@ static void run_ecmult_near_split_bound(void) {
 static void run_point_times_order(void) {
     int i;
     secp256k1_fe x = SECP256K1_FE_CONST(0, 0, 0, 0, 0, 0, 0, 2);
+#if SECP256K1_CURVE_BITS == 512
+    static const secp256k1_fe xr = SECP256K1_TESTS_K512_TWO_POW_2_POW_500;
+#else
     static const secp256k1_fe xr = SECP256K1_FE_CONST(
         0x7603CB59, 0xB0EF6C63, 0xFE608479, 0x2A0C378C,
         0xDB3233A8, 0x0F8A9A09, 0xA877DEAD, 0x31B38C45
     );
+#endif
     for (i = 0; i < 500; i++) {
         secp256k1_ge p;
         if (secp256k1_ge_set_xo_var(&p, &x, 1)) {
@@ -4759,6 +4826,11 @@ static void run_point_times_order(void) {
 }
 
 static void ecmult_const_random_mult(void) {
+#if SECP256K1_CURVE_BITS == 512
+    secp256k1_ge a = SECP256K1_TESTS_K512_CONST_MULT_A;
+    secp256k1_scalar xn = SECP256K1_TESTS_K512_CONST_MULT_XN;
+    secp256k1_ge expected_b = SECP256K1_TESTS_K512_CONST_MULT_B;
+#else
     /* random starting point A (on the curve) */
     secp256k1_ge a = SECP256K1_GE_CONST(
         0x6d986544, 0x57ff52b8, 0xcf1b8126, 0x5b802a5b,
@@ -4778,6 +4850,7 @@ static void ecmult_const_random_mult(void) {
         0xed8c3b8e, 0xc06dd57b, 0xd06ea66e, 0x45492b0f,
         0xb84e4e1b, 0xfb77e21f, 0x96baae2a, 0x63dec956
     );
+#endif
     secp256k1_gej b;
     secp256k1_ecmult_const_gej(&b, &a, &xn);
 
@@ -4929,6 +5002,10 @@ static void ecmult_const_mult_xonly(void) {
 
 static void ecmult_const_chain_multiply(void) {
     /* Check known result (randomly generated test problem from sage) */
+#if SECP256K1_CURVE_BITS == 512
+    const secp256k1_scalar scalar = SECP256K1_TESTS_K512_CONST_CHAIN_SCALAR;
+    const secp256k1_gej expected_point = SECP256K1_TESTS_K512_CONST_CHAIN_POINT;
+#else
     const secp256k1_scalar scalar = SECP256K1_SCALAR_CONST(
         0x4968d524, 0x2abf9b7a, 0x466abbcf, 0x34b11b6d,
         0xcd83d307, 0x827bed62, 0x05fad0ce, 0x18fae63b
@@ -4939,6 +5016,7 @@ static void ecmult_const_chain_multiply(void) {
         0x5d195d20, 0xe191bf7f, 0x1be3e55f, 0x56a80196,
         0x6071ad01, 0xf1462f66, 0xc997fa94, 0xdb858435
     );
+#endif
     secp256k1_ge res = secp256k1_ge_const_g;
     int i;
 
@@ -5786,12 +5864,16 @@ static void test_ecmult_constants_2bit(void) {
 
     /* Expected hash of all the computed points; created with an independent
      * implementation. */
+#if SECP256K1_CURVE_BITS == 512
+    static const unsigned char expected32[32] = SECP256K1_TESTS_K512_ECMULT_HASH_2BIT;
+#else
     static const unsigned char expected32[32] = {
         0xe4, 0x71, 0x1b, 0x4d, 0x14, 0x1e, 0x68, 0x48,
         0xb7, 0xaf, 0x47, 0x2b, 0x4c, 0xd2, 0x04, 0x14,
         0x3a, 0x75, 0x87, 0x60, 0x1a, 0xf9, 0x63, 0x60,
         0xd0, 0xcb, 0x1f, 0xaa, 0x85, 0x9a, 0xb7, 0xb4
     };
+#endif
     secp256k1_sha256_initialize(&acc);
     for (i = 0; i <= 36; ++i) {
         secp256k1_scalar_set_int(&x, i);
@@ -5860,6 +5942,10 @@ static void test_ecmult_constants_sha(uint32_t prefix, size_t iter, const unsign
 static void run_ecmult_constants(void) {
     /* Expected hashes of all points in the tests below. Computed using an
      * independent implementation. */
+#if SECP256K1_CURVE_BITS == 512
+    static const unsigned char expected32_6bit20[32] = SECP256K1_TESTS_K512_ECMULT_HASH_1024;
+    static const unsigned char expected32_8bit8[32] = SECP256K1_TESTS_K512_ECMULT_HASH_2048;
+#else
     static const unsigned char expected32_6bit20[32] = {
         0x68, 0xb6, 0xed, 0x6f, 0x28, 0xca, 0xc9, 0x7f,
         0x8e, 0x8b, 0xd6, 0xc0, 0x61, 0x79, 0x34, 0x6e,
@@ -5872,6 +5958,7 @@ static void run_ecmult_constants(void) {
         0xf5, 0xab, 0x8a, 0x2f, 0xfd, 0xdb, 0x19, 0x12,
         0x1a, 0xee, 0xe6, 0xb7, 0x6e, 0x05, 0x3f, 0xc6
     };
+#endif
     /* For every combination of 6 bit positions out of 256, restricted to
      * 20-bit windows (i.e., the first and last bit position are no more than
      * 19 bits apart), all 64 bit patterns occur in the input scalars used in
@@ -6094,6 +6181,9 @@ static void ec_pubkey_parse_pointtest(const unsigned char *input, int xvalid, in
 
 static void run_ec_pubkey_parse_test(void) {
 #define SECP256K1_EC_PARSE_TEST_NVALID (12)
+#if SECP256K1_CURVE_BITS == 512
+    const unsigned char valid[SECP256K1_EC_PARSE_TEST_NVALID][2 * SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_PARSE_VALID;
+#else
     const unsigned char valid[SECP256K1_EC_PARSE_TEST_NVALID][64] = {
         {
             /* Point with leading and trailing zeros in x and y serialization. */
@@ -6180,7 +6270,11 @@ static void run_ec_pubkey_parse_test(void) {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01
         }
     };
+#endif
 #define SECP256K1_EC_PARSE_TEST_NXVALID (4)
+#if SECP256K1_CURVE_BITS == 512
+    const unsigned char onlyxvalid[SECP256K1_EC_PARSE_TEST_NXVALID][2 * SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_PARSE_XVALID;
+#else
     const unsigned char onlyxvalid[SECP256K1_EC_PARSE_TEST_NXVALID][64] = {
         {
             /* Valid if y overflow ignored (y = 1 mod p). (1/3) */
@@ -6211,7 +6305,11 @@ static void run_ec_pubkey_parse_test(void) {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03
         }
     };
+#endif
 #define SECP256K1_EC_PARSE_TEST_NINVALID (7)
+#if SECP256K1_CURVE_BITS == 512
+    const unsigned char invalid[SECP256K1_EC_PARSE_TEST_NINVALID][2 * SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_PARSE_INVALID;
+#else
     const unsigned char invalid[SECP256K1_EC_PARSE_TEST_NINVALID][64] = {
         {
             /* x is third root of -8, y is -1 * (x^3+7); also on the curve for y^2 = x^3 + 9. */
@@ -6263,6 +6361,10 @@ static void run_ec_pubkey_parse_test(void) {
             0xc7, 0x12, 0xbb, 0x1c, 0x6c, 0xd5, 0x8e, 0x86, 0x11, 0x34, 0xb4, 0x8f, 0x45, 0x6c, 0x9b, 0x53
         }
     };
+#endif
+#if SECP256K1_CURVE_BITS == 512
+    const unsigned char pubkeyc[2 * SECP256K1_FE_BYTES + 2] = SECP256K1_TESTS_K512_G_UNCOMPRESSED;
+#else
     const unsigned char pubkeyc[66] = {
         /* Serialization of G. */
         0x04, 0x79, 0xBE, 0x66, 0x7E, 0xF9, 0xDC, 0xBB, 0xAC, 0x55, 0xA0, 0x62, 0x95, 0xCE, 0x87, 0x0B,
@@ -6271,12 +6373,17 @@ static void run_ec_pubkey_parse_test(void) {
         0xA8, 0xFD, 0x17, 0xB4, 0x48, 0xA6, 0x85, 0x54, 0x19, 0x9C, 0x47, 0xD0, 0x8F, 0xFB, 0x10, 0xD4,
         0xB8, 0x00
     };
+#endif
+#if SECP256K1_CURVE_BITS == 512
+    const unsigned char pubkeyc_comp[SECP256K1_FE_BYTES + 2] = SECP256K1_TESTS_K512_G_COMPRESSED;
+#else
     const unsigned char pubkeyc_comp[34] = {
         /* Compressed serialization of G (y is even, so prefix is 0x02). */
         0x02, 0x79, 0xBE, 0x66, 0x7E, 0xF9, 0xDC, 0xBB, 0xAC, 0x55, 0xA0, 0x62, 0x95, 0xCE, 0x87, 0x0B,
         0x07, 0x02, 0x9B, 0xFC, 0xDB, 0x2D, 0xCE, 0x28, 0xD9, 0x59, 0xF2, 0x81, 0x5B, 0x16, 0xF8, 0x17,
         0x98, 0x00
     };
+#endif
     unsigned char sout[2 * SECP256K1_FE_BYTES + 1];
     unsigned char shortkey[2] = { 0 };
     secp256k1_ge ge;
@@ -6972,6 +7079,10 @@ static void test_random_pubkeys(void) {
 }
 
 static void run_pubkey_comparison(void) {
+#if SECP256K1_CURVE_BITS == 512
+    unsigned char pk1_ser[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_CMP_PK1;
+    const unsigned char pk2_ser[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_CMP_PK2;
+#else
     unsigned char pk1_ser[33] = {
         0x02,
         0x58, 0x84, 0xb3, 0xa2, 0x4b, 0x97, 0x37, 0x88, 0x92, 0x38, 0xa6, 0x26, 0x62, 0x52, 0x35, 0x11,
@@ -6982,6 +7093,7 @@ static void run_pubkey_comparison(void) {
         0xde, 0x36, 0x0e, 0x87, 0x59, 0x8f, 0x3c, 0x01, 0x36, 0x2a, 0x2a, 0xb8, 0xc6, 0xf4, 0x5e, 0x4d,
         0xb2, 0xc2, 0xd5, 0x03, 0xa7, 0xf9, 0xf1, 0x4f, 0xa8, 0xfa, 0x95, 0xa8, 0xe9, 0x69, 0x76, 0x1c
     };
+#endif
     secp256k1_pubkey pk1;
     secp256k1_pubkey pk2;
 
@@ -7076,6 +7188,9 @@ static void test_sort_api(void) {
 
 static void test_sort(void) {
     secp256k1_pubkey pk[5];
+#if SECP256K1_CURVE_BITS == 512
+    unsigned char pk_ser[5][SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_SORT_PKS;
+#else
     unsigned char pk_ser[5][33] = {
         { 0x02, 0x08 },
         { 0x02, 0x0b },
@@ -7083,6 +7198,7 @@ static void test_sort(void) {
         { 0x03, 0x05 },
         { 0x03, 0x0a },
     };
+#endif
     int i;
     size_t pk_order[5] = { 0, 1, 2, 3, 4 };
 
@@ -7602,6 +7718,9 @@ static void run_ecdsa_edge_cases(void) {
 
     /* Verify signature with r of zero fails. */
     {
+#if SECP256K1_CURVE_BITS == 512
+        const unsigned char pubkey_mods_zero[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_ECDSA_R0_PUBKEY;
+#else
         const unsigned char pubkey_mods_zero[33] = {
             0x02, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
             0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
@@ -7609,6 +7728,7 @@ static void run_ecdsa_edge_cases(void) {
             0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41,
             0x41
         };
+#endif
         secp256k1_ge key;
         secp256k1_scalar msg;
         secp256k1_scalar sr, ss;
@@ -7621,6 +7741,9 @@ static void run_ecdsa_edge_cases(void) {
 
     /* Verify signature with s of zero fails. */
     {
+#if SECP256K1_CURVE_BITS == 512
+        const unsigned char pubkey[SECP256K1_FE_BYTES + 2] = SECP256K1_TESTS_K512_G_COMPRESSED;
+#else
         const unsigned char pubkey[33] = {
             0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -7628,6 +7751,7 @@ static void run_ecdsa_edge_cases(void) {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x01
         };
+#endif
         secp256k1_ge key;
         secp256k1_scalar msg;
         secp256k1_scalar sr, ss;
@@ -7640,6 +7764,10 @@ static void run_ecdsa_edge_cases(void) {
 
     /* Verify signature with message 0 passes. */
     {
+#if SECP256K1_CURVE_BITS == 512
+        const unsigned char pubkey[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_ECDSA_MSG0_PUBKEY;
+        const unsigned char pubkey2[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_ECDSA_MSG0_PUBKEY2;
+#else
         const unsigned char pubkey[33] = {
             0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -7654,13 +7782,22 @@ static void run_ecdsa_edge_cases(void) {
             0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36, 0x41,
             0x43
         };
+#endif
         secp256k1_ge key;
         secp256k1_ge key2;
         secp256k1_scalar msg;
         secp256k1_scalar sr, ss;
+#if SECP256K1_CURVE_BITS == 512
+        secp256k1_scalar_set_int(&ss, SECP256K1_TESTS_K512_ECDSA_MSG0_R);
+#else
         secp256k1_scalar_set_int(&ss, 2);
+#endif
         secp256k1_scalar_set_int(&msg, 0);
+#if SECP256K1_CURVE_BITS == 512
+        secp256k1_scalar_set_int(&sr, SECP256K1_TESTS_K512_ECDSA_MSG0_R);
+#else
         secp256k1_scalar_set_int(&sr, 2);
+#endif
         CHECK(secp256k1_ge_parse33(&key, pubkey));
         CHECK(secp256k1_ge_parse33(&key2, pubkey2));
         CHECK(secp256k1_ecdsa_sig_verify(&sr, &ss, &key, &msg) == 1);
@@ -7675,6 +7812,11 @@ static void run_ecdsa_edge_cases(void) {
 
     /* Verify signature with message 1 passes. */
     {
+#if SECP256K1_CURVE_BITS == 512
+        const unsigned char pubkey[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_ECDSA_MSG1_PUBKEY;
+        const unsigned char pubkey2[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_ECDSA_MSG1_PUBKEY2;
+        const unsigned char csr[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_ECDSA_MSG1_R;
+#else
         const unsigned char pubkey[33] = {
             0x02, 0x14, 0x4e, 0x5a, 0x58, 0xef, 0x5b, 0x22,
             0x6f, 0xd2, 0xe2, 0x07, 0x6a, 0x77, 0xcf, 0x05,
@@ -7695,6 +7837,7 @@ static void run_ecdsa_edge_cases(void) {
             0x45, 0x51, 0x23, 0x19, 0x50, 0xb7, 0x5f, 0xc4,
             0x40, 0x2d, 0xa1, 0x72, 0x2f, 0xc9, 0xba, 0xeb
         };
+#endif
         secp256k1_ge key;
         secp256k1_ge key2;
         secp256k1_scalar msg;
@@ -7717,6 +7860,10 @@ static void run_ecdsa_edge_cases(void) {
 
     /* Verify signature with message -1 passes. */
     {
+#if SECP256K1_CURVE_BITS == 512
+        const unsigned char pubkey[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_ECDSA_MSGNEG1_PUBKEY;
+        const unsigned char csr[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_ECDSA_MSGNEG1_R;
+#else
         const unsigned char pubkey[33] = {
             0x03, 0xaf, 0x97, 0xff, 0x7d, 0x3a, 0xf6, 0xa0,
             0x02, 0x94, 0xbd, 0x9f, 0x4b, 0x2e, 0xd7, 0x52,
@@ -7730,6 +7877,7 @@ static void run_ecdsa_edge_cases(void) {
             0x45, 0x51, 0x23, 0x19, 0x50, 0xb7, 0x5f, 0xc4,
             0x40, 0x2d, 0xa1, 0x72, 0x2f, 0xc9, 0xba, 0xee
         };
+#endif
         secp256k1_ge key;
         secp256k1_scalar msg;
         secp256k1_scalar sr, ss;
@@ -7749,6 +7897,10 @@ static void run_ecdsa_edge_cases(void) {
     /* Verify signature where r + n overflows p fails. */
     {
         /* Scalar r as chars: r = p - n + 1, so that (r + n) mod p = 1 */
+#if SECP256K1_CURVE_BITS == 512
+        const unsigned char csr[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_ECDSA_OVERFLOW_R;
+        const unsigned char pubkey[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_ECDSA_OVERFLOW_PUBKEY;
+#else
         const unsigned char csr[32] = {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
@@ -7764,6 +7916,7 @@ static void run_ecdsa_edge_cases(void) {
             0xbe, 0xa6, 0x32, 0x05, 0x34, 0x14, 0x45, 0xda,
             0xe8
         };
+#endif
         secp256k1_ge key;
         secp256k1_scalar msg;
         secp256k1_scalar sr, ss;
@@ -7779,6 +7932,12 @@ static void run_ecdsa_edge_cases(void) {
         secp256k1_pubkey pubkey;
         size_t siglen;
         unsigned char signature[2 * SECP256K1_SCALAR_BYTES + 8];
+#if SECP256K1_CURVE_BITS == 512
+        static const unsigned char nonce[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_ECDSA_S0_NONCE;
+        static const unsigned char nonce2[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_ECDSA_S0_NONCE2;
+        const unsigned char key[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_ECDSA_S0_KEY;
+        unsigned char msg[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_ECDSA_S0_MSG;
+#else
         static const unsigned char nonce[32] = {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -7803,6 +7962,7 @@ static void run_ecdsa_edge_cases(void) {
             0xb8, 0x12, 0xe0, 0x0b, 0x81, 0x7a, 0x77, 0x62,
             0x65, 0xdf, 0xdd, 0x31, 0xb9, 0x3e, 0x29, 0xa9,
         };
+#endif
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, precomputed_nonce_function, nonce) == 0);
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, precomputed_nonce_function, nonce2) == 0);
         msg[SECP256K1_SCALAR_BYTES - 1] = 0xaa;
@@ -8369,6 +8529,10 @@ static const struct tf_test_entry tests_ecdsa[] = {
     CASE(ecdsa_sign_verify),
     CASE(ecdsa_end_to_end),
     CASE(ecdsa_edge_cases),
+#if SECP256K1_CURVE_BITS == 512
+    CASE(ecdsa_k512_known_answers),
+    CASE(ecdsa_k512_der_lengths),
+#endif
 #if SECP256K1_CURVE_BITS == 256
     CASE(ecdsa_wycheproof),
 #endif
