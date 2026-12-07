@@ -460,6 +460,46 @@ def main():
         print("    },")
     print("};")
 
+    # Public key recovery edge cases.
+    def pad(text):
+        return (text + b"." * NBYTES)[:NBYTES]
+
+    msg = pad(b"This is a very secret message...")
+    m = int.from_bytes(msg, "big") % N
+    counter = 0
+    while True:
+        k = int.from_bytes(pad(b"This is the nonce we will use %d..." % counter), "big") % N
+        big_r = MUL_G(k)
+        r, s = big_r[0] % N, m * pow(k, -1, N) % N
+        recid = (big_r[1] & 1) ^ (s > N // 2)
+        if recid == 0 and big_r[0] < N:
+            break
+        counter += 1
+    define("RECOVERY_MSG", byte_array(msg), "A message and its signature with the nonce 'This is the nonce we will use "
+           "%d...' and the invalid secret key 0. The recovery id of this signature is 0. Recovery gives the point at "
+           "infinity for it and a valid key for the id 1." % counter)
+    define("RECOVERY_SIG_KEY0", byte_array(b64(r) + b64(min(s, N - s))))
+    r = 2
+    while lift_x(r) is None or lift_x(r + N) is None:
+        r += 1
+    assert r < 128
+    zeros = bytes(NBYTES - 1)
+    define("RECOVERY_SIGB", byte_array(b64(r) + b64(r)),
+           "The signature (%d, %d), which can be recovered with all 4 recovery ids, in compact form and in DER." % (r, r))
+    define("RECOVERY_SIGB_DER", ["{0x30, 0x06, 0x02, 0x01, 0x%02x, 0x02, 0x01, 0x%02x}" % (r, r)])
+    define("RECOVERY_SIGB_DER_ALT1", byte_array(bytes([0x30, NBYTES + 5, 0x02, NBYTES]) + zeros + bytes([r, 0x02, 0x01, r])),
+           "The same signature with leading zeros, first in r and then in s, as integers of 64 and of 65 bytes.")
+    define("RECOVERY_SIGB_DER_ALT2", byte_array(bytes([0x30, NBYTES + 5, 0x02, 0x01, r, 0x02, NBYTES]) + zeros + bytes([r])))
+    define("RECOVERY_SIGB_DER_ALT3", byte_array(bytes([0x30, NBYTES + 6, 0x02, NBYTES + 1, 0]) + zeros + bytes([r, 0x02, 0x01, r])))
+    define("RECOVERY_SIGB_DER_ALT4", byte_array(bytes([0x30, NBYTES + 6, 0x02, 0x01, r, 0x02, NBYTES + 1, 0]) + zeros + bytes([r])))
+    define("RECOVERY_SIGB_DER_LONG", byte_array(bytes([0x30, NBYTES + 6, 0x02, NBYTES + 1, 0]) + b64(N + r) + bytes([0x02, 0x01, r])),
+           "(n + %d, %d) in DER." % (r, r))
+    r = 1
+    while lift_x(r) is None:
+        r += 1
+    define("RECOVERY_SIGC_R", ["%d" % r], "The smallest x of a point, and the signature (%d, 1)." % r)
+    define("RECOVERY_SIGC", byte_array(b64(r) + b64(1)))
+
     # Modular inversion.
     def divsteps(modulus, x):
         """The number of divsteps, starting with delta = 1/2, after which g is zero."""
