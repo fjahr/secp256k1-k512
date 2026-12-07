@@ -7,6 +7,7 @@ AM_CFLAGS = $(SECP_CFLAGS)
 lib_LTLIBRARIES = libsecp256k1.la
 include_HEADERS = include/secp256k1.h
 include_HEADERS += include/secp256k1_preallocated.h
+include_HEADERS += include/secp256k1_k512.h
 noinst_HEADERS =
 noinst_HEADERS += src/scalar.h
 noinst_HEADERS += src/scalar_4x64.h
