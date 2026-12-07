@@ -10,7 +10,7 @@
 #include "checkmem.h"
 #include "util.h"
 #include "field.h"
-#include "modinv64_impl.h"
+#include "modinv64_9x62_impl.h"
 
 #include "field_5x52_int128_impl.h"
 
@@ -283,40 +283,75 @@ static int secp256k1_fe_impl_cmp_var(const secp256k1_fe *a, const secp256k1_fe *
 }
 
 static void secp256k1_fe_impl_set_b32_mod(secp256k1_fe *r, const unsigned char *a) {
-    r->n[0] = (uint64_t)a[31]
-            | ((uint64_t)a[30] << 8)
-            | ((uint64_t)a[29] << 16)
-            | ((uint64_t)a[28] << 24)
-            | ((uint64_t)a[27] << 32)
-            | ((uint64_t)a[26] << 40)
-            | ((uint64_t)(a[25] & 0xF)  << 48);
-    r->n[1] = (uint64_t)((a[25] >> 4) & 0xF)
-            | ((uint64_t)a[24] << 4)
-            | ((uint64_t)a[23] << 12)
-            | ((uint64_t)a[22] << 20)
-            | ((uint64_t)a[21] << 28)
-            | ((uint64_t)a[20] << 36)
-            | ((uint64_t)a[19] << 44);
-    r->n[2] = (uint64_t)a[18]
-            | ((uint64_t)a[17] << 8)
-            | ((uint64_t)a[16] << 16)
-            | ((uint64_t)a[15] << 24)
-            | ((uint64_t)a[14] << 32)
-            | ((uint64_t)a[13] << 40)
-            | ((uint64_t)(a[12] & 0xF) << 48);
-    r->n[3] = (uint64_t)((a[12] >> 4) & 0xF)
-            | ((uint64_t)a[11] << 4)
-            | ((uint64_t)a[10] << 12)
-            | ((uint64_t)a[9]  << 20)
-            | ((uint64_t)a[8]  << 28)
-            | ((uint64_t)a[7]  << 36)
-            | ((uint64_t)a[6]  << 44);
-    r->n[4] = (uint64_t)a[5]
-            | ((uint64_t)a[4] << 8)
-            | ((uint64_t)a[3] << 16)
-            | ((uint64_t)a[2] << 24)
-            | ((uint64_t)a[1] << 32)
-            | ((uint64_t)a[0] << 40);
+    r->n[0] = (uint64_t)a[63]
+            | ((uint64_t)a[62] << 8)
+            | ((uint64_t)a[61] << 16)
+            | ((uint64_t)a[60] << 24)
+            | ((uint64_t)a[59] << 32)
+            | ((uint64_t)a[58] << 40)
+            | ((uint64_t)(a[57] & 0xF) << 48);
+    r->n[1] = (uint64_t)((a[57] >> 4) & 0xF)
+            | ((uint64_t)a[56] << 4)
+            | ((uint64_t)a[55] << 12)
+            | ((uint64_t)a[54] << 20)
+            | ((uint64_t)a[53] << 28)
+            | ((uint64_t)a[52] << 36)
+            | ((uint64_t)a[51] << 44);
+    r->n[2] = (uint64_t)a[50]
+            | ((uint64_t)a[49] << 8)
+            | ((uint64_t)a[48] << 16)
+            | ((uint64_t)a[47] << 24)
+            | ((uint64_t)a[46] << 32)
+            | ((uint64_t)a[45] << 40)
+            | ((uint64_t)(a[44] & 0xF) << 48);
+    r->n[3] = (uint64_t)((a[44] >> 4) & 0xF)
+            | ((uint64_t)a[43] << 4)
+            | ((uint64_t)a[42] << 12)
+            | ((uint64_t)a[41] << 20)
+            | ((uint64_t)a[40] << 28)
+            | ((uint64_t)a[39] << 36)
+            | ((uint64_t)a[38] << 44);
+    r->n[4] = (uint64_t)a[37]
+            | ((uint64_t)a[36] << 8)
+            | ((uint64_t)a[35] << 16)
+            | ((uint64_t)a[34] << 24)
+            | ((uint64_t)a[33] << 32)
+            | ((uint64_t)a[32] << 40)
+            | ((uint64_t)(a[31] & 0xF) << 48);
+    r->n[5] = (uint64_t)((a[31] >> 4) & 0xF)
+            | ((uint64_t)a[30] << 4)
+            | ((uint64_t)a[29] << 12)
+            | ((uint64_t)a[28] << 20)
+            | ((uint64_t)a[27] << 28)
+            | ((uint64_t)a[26] << 36)
+            | ((uint64_t)a[25] << 44);
+    r->n[6] = (uint64_t)a[24]
+            | ((uint64_t)a[23] << 8)
+            | ((uint64_t)a[22] << 16)
+            | ((uint64_t)a[21] << 24)
+            | ((uint64_t)a[20] << 32)
+            | ((uint64_t)a[19] << 40)
+            | ((uint64_t)(a[18] & 0xF) << 48);
+    r->n[7] = (uint64_t)((a[18] >> 4) & 0xF)
+            | ((uint64_t)a[17] << 4)
+            | ((uint64_t)a[16] << 12)
+            | ((uint64_t)a[15] << 20)
+            | ((uint64_t)a[14] << 28)
+            | ((uint64_t)a[13] << 36)
+            | ((uint64_t)a[12] << 44);
+    r->n[8] = (uint64_t)a[11]
+            | ((uint64_t)a[10] << 8)
+            | ((uint64_t)a[9] << 16)
+            | ((uint64_t)a[8] << 24)
+            | ((uint64_t)a[7] << 32)
+            | ((uint64_t)a[6] << 40)
+            | ((uint64_t)(a[5] & 0xF) << 48);
+    r->n[9] = (uint64_t)((a[5] >> 4) & 0xF)
+            | ((uint64_t)a[4] << 4)
+            | ((uint64_t)a[3] << 12)
+            | ((uint64_t)a[2] << 20)
+            | ((uint64_t)a[1] << 28)
+            | ((uint64_t)a[0] << 36);
 }
 
 static int secp256k1_fe_impl_set_b32_limit(secp256k1_fe *r, const unsigned char *a) {
@@ -324,12 +359,16 @@ static int secp256k1_fe_impl_set_b32_limit(secp256k1_fe *r, const unsigned char 
     return !((r->n[9] == 0x00FFFFFFFFFFFULL) & ((r->n[8] & r->n[7] & r->n[6] & r->n[5] & r->n[4] & r->n[3] & r->n[2] & r->n[1]) == 0xFFFFFFFFFFFFFULL) & (r->n[0] >= 0xFFFFFED44CBC3ULL));
 }
 
-/** Convert a field element to a 32-byte big endian value. Requires the input to be normalized */
+/** Convert a field element to a 64-byte big endian value. Requires the input to be normalized */
 static void secp256k1_fe_impl_get_b32(unsigned char *r, const secp256k1_fe *a) {
-    secp256k1_write_be64(&r[0], (a->n[4] << 16) | (a->n[3] >> 36));
-    secp256k1_write_be64(&r[8], (a->n[3] << 28) | (a->n[2] >> 24));
-    secp256k1_write_be64(&r[16], (a->n[2] << 40) | (a->n[1] >> 12));
-    secp256k1_write_be64(&r[24], (a->n[1] << 52) | a->n[0]);
+    secp256k1_write_be64(&r[0], (a->n[9] << 20) | (a->n[8] >> 32));
+    secp256k1_write_be64(&r[8], (a->n[8] << 32) | (a->n[7] >> 20));
+    secp256k1_write_be64(&r[16], (a->n[7] << 44) | (a->n[6] >> 8));
+    secp256k1_write_be64(&r[24], (a->n[6] << 56) | (a->n[5] << 4) | (a->n[4] >> 48));
+    secp256k1_write_be64(&r[32], (a->n[4] << 16) | (a->n[3] >> 36));
+    secp256k1_write_be64(&r[40], (a->n[3] << 28) | (a->n[2] >> 24));
+    secp256k1_write_be64(&r[48], (a->n[2] << 40) | (a->n[1] >> 12));
+    secp256k1_write_be64(&r[56], (a->n[1] << 52) | a->n[0]);
 }
 
 SECP256K1_INLINE static void secp256k1_fe_impl_negate_unchecked(secp256k1_fe *r, const secp256k1_fe *a, int m) {
@@ -485,6 +524,10 @@ static SECP256K1_INLINE void secp256k1_fe_storage_cmov(secp256k1_fe_storage *r, 
     r->n[1] = (r->n[1] & mask0) | (a->n[1] & mask1);
     r->n[2] = (r->n[2] & mask0) | (a->n[2] & mask1);
     r->n[3] = (r->n[3] & mask0) | (a->n[3] & mask1);
+    r->n[4] = (r->n[4] & mask0) | (a->n[4] & mask1);
+    r->n[5] = (r->n[5] & mask0) | (a->n[5] & mask1);
+    r->n[6] = (r->n[6] & mask0) | (a->n[6] & mask1);
+    r->n[7] = (r->n[7] & mask0) | (a->n[7] & mask1);
 }
 
 static void secp256k1_fe_impl_to_storage(secp256k1_fe_storage *r, const secp256k1_fe *a) {
@@ -492,6 +535,10 @@ static void secp256k1_fe_impl_to_storage(secp256k1_fe_storage *r, const secp256k
     r->n[1] = a->n[1] >> 12 | a->n[2] << 40;
     r->n[2] = a->n[2] >> 24 | a->n[3] << 28;
     r->n[3] = a->n[3] >> 36 | a->n[4] << 16;
+    r->n[4] = a->n[4] >> 48 | a->n[5] << 4 | a->n[6] << 56;
+    r->n[5] = a->n[6] >> 8 | a->n[7] << 44;
+    r->n[6] = a->n[7] >> 20 | a->n[8] << 32;
+    r->n[7] = a->n[8] >> 32 | a->n[9] << 20;
 }
 
 static SECP256K1_INLINE void secp256k1_fe_impl_from_storage(secp256k1_fe *r, const secp256k1_fe_storage *a) {
@@ -499,43 +546,63 @@ static SECP256K1_INLINE void secp256k1_fe_impl_from_storage(secp256k1_fe *r, con
     r->n[1] = a->n[0] >> 52 | ((a->n[1] << 12) & 0xFFFFFFFFFFFFFULL);
     r->n[2] = a->n[1] >> 40 | ((a->n[2] << 24) & 0xFFFFFFFFFFFFFULL);
     r->n[3] = a->n[2] >> 28 | ((a->n[3] << 36) & 0xFFFFFFFFFFFFFULL);
-    r->n[4] = a->n[3] >> 16;
+    r->n[4] = a->n[3] >> 16 | ((a->n[4] << 48) & 0xFFFFFFFFFFFFFULL);
+    r->n[5] = (a->n[4] >> 4) & 0xFFFFFFFFFFFFFULL;
+    r->n[6] = a->n[4] >> 56 | ((a->n[5] << 8) & 0xFFFFFFFFFFFFFULL);
+    r->n[7] = a->n[5] >> 44 | ((a->n[6] << 20) & 0xFFFFFFFFFFFFFULL);
+    r->n[8] = a->n[6] >> 32 | ((a->n[7] << 32) & 0xFFFFFFFFFFFFFULL);
+    r->n[9] = a->n[7] >> 20;
 }
 
 static void secp256k1_fe_from_signed62(secp256k1_fe *r, const secp256k1_modinv64_signed62 *a) {
     const uint64_t M52 = UINT64_MAX >> 12;
-    const uint64_t a0 = a->v[0], a1 = a->v[1], a2 = a->v[2], a3 = a->v[3], a4 = a->v[4];
+    const uint64_t a0 = a->v[0], a1 = a->v[1], a2 = a->v[2], a3 = a->v[3], a4 = a->v[4],
+                   a5 = a->v[5], a6 = a->v[6], a7 = a->v[7], a8 = a->v[8];
 
     /* The output from secp256k1_modinv64{_var} should be normalized to range [0,modulus), and
-     * have limbs in [0,2^62). The modulus is < 2^256, so the top limb must be below 2^(256-62*4).
+     * have limbs in [0,2^62). The modulus is < 2^512, so the top limb must be below 2^(512-62*8).
      */
     VERIFY_CHECK(a0 >> 62 == 0);
     VERIFY_CHECK(a1 >> 62 == 0);
     VERIFY_CHECK(a2 >> 62 == 0);
     VERIFY_CHECK(a3 >> 62 == 0);
-    VERIFY_CHECK(a4 >> 8 == 0);
+    VERIFY_CHECK(a4 >> 62 == 0);
+    VERIFY_CHECK(a5 >> 62 == 0);
+    VERIFY_CHECK(a6 >> 62 == 0);
+    VERIFY_CHECK(a7 >> 62 == 0);
+    VERIFY_CHECK(a8 >> 16 == 0);
 
     r->n[0] =  a0                   & M52;
     r->n[1] = (a0 >> 52 | a1 << 10) & M52;
     r->n[2] = (a1 >> 42 | a2 << 20) & M52;
     r->n[3] = (a2 >> 32 | a3 << 30) & M52;
-    r->n[4] = (a3 >> 22 | a4 << 40);
+    r->n[4] = (a3 >> 22 | a4 << 40) & M52;
+    r->n[5] = (a4 >> 12 | a5 << 50) & M52;
+    r->n[6] = (a5 >>  2)            & M52;
+    r->n[7] = (a5 >> 54 | a6 <<  8) & M52;
+    r->n[8] = (a6 >> 44 | a7 << 18) & M52;
+    r->n[9] = (a7 >> 34 | a8 << 28);
 }
 
 static void secp256k1_fe_to_signed62(secp256k1_modinv64_signed62 *r, const secp256k1_fe *a) {
     const uint64_t M62 = UINT64_MAX >> 2;
-    const uint64_t a0 = a->n[0], a1 = a->n[1], a2 = a->n[2], a3 = a->n[3], a4 = a->n[4];
+    const uint64_t a0 = a->n[0], a1 = a->n[1], a2 = a->n[2], a3 = a->n[3], a4 = a->n[4],
+                   a5 = a->n[5], a6 = a->n[6], a7 = a->n[7], a8 = a->n[8], a9 = a->n[9];
 
     r->v[0] = (a0       | a1 << 52) & M62;
     r->v[1] = (a1 >> 10 | a2 << 42) & M62;
     r->v[2] = (a2 >> 20 | a3 << 32) & M62;
     r->v[3] = (a3 >> 30 | a4 << 22) & M62;
-    r->v[4] =  a4 >> 40;
+    r->v[4] = (a4 >> 40 | a5 << 12) & M62;
+    r->v[5] = (a5 >> 50 | a6 <<  2 | a7 << 54) & M62;
+    r->v[6] = (a7 >>  8 | a8 << 44) & M62;
+    r->v[7] = (a8 >> 18 | a9 << 34) & M62;
+    r->v[8] =  a9 >> 28;
 }
 
 static const secp256k1_modinv64_modinfo secp256k1_const_modinfo_fe = {
-    {{-0x1000003D1LL, 0, 0, 0, 256}},
-    0x27C7F6E22DDACACFLL
+    {{-0x12BB343DLL, 0, 0, 0, 0, 0, 0, 0, 65536}},
+    0x37485CAD3E57FCEBLL
 };
 
 static void secp256k1_fe_impl_inv(secp256k1_fe *r, const secp256k1_fe *x) {
