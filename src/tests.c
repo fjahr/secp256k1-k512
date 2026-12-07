@@ -177,10 +177,10 @@ static void run_ec_illegal_argument_tests(void) {
     secp256k1_pubkey pubkey;
     secp256k1_pubkey zero_pubkey;
     secp256k1_ecdsa_signature sig;
-    unsigned char ctmp[32];
+    unsigned char ctmp[SECP256K1_SCALAR_BYTES];
 
     /* Setup */
-    memset(ctmp, 1, 32);
+    memset(ctmp, 1, sizeof(ctmp));
     memset(&zero_pubkey, 0, sizeof(zero_pubkey));
 
     /* Verify context-type checking illegal-argument errors. */
@@ -2279,7 +2279,7 @@ static void scalar_test(void) {
     secp256k1_scalar s;
     secp256k1_scalar s1;
     secp256k1_scalar s2;
-    unsigned char c[32];
+    unsigned char c[SECP256K1_SCALAR_BYTES];
 
     /* Set 's' to a random scalar, with value 'snum'. */
     testutil_random_scalar_order_test(&s);
@@ -2296,10 +2296,10 @@ static void scalar_test(void) {
         /* Test that fetching groups of 4 bits from a scalar and recursing n(i)=16*n(i-1)+p(i) reconstructs it. */
         secp256k1_scalar n;
         secp256k1_scalar_set_int(&n, 0);
-        for (i = 0; i < 256; i += 4) {
+        for (i = 0; i < SECP256K1_CURVE_BITS; i += 4) {
             secp256k1_scalar t;
             int j;
-            secp256k1_scalar_set_int(&t, secp256k1_scalar_get_bits_limb32(&s, 256 - 4 - i, 4));
+            secp256k1_scalar_set_int(&t, secp256k1_scalar_get_bits_limb32(&s, SECP256K1_CURVE_BITS - 4 - i, 4));
             for (j = 0; j < 4; j++) {
                 secp256k1_scalar_add(&n, &n, &n);
             }
@@ -2313,14 +2313,14 @@ static void scalar_test(void) {
         secp256k1_scalar n;
         int i = 0;
         secp256k1_scalar_set_int(&n, 0);
-        while (i < 256) {
+        while (i < SECP256K1_CURVE_BITS) {
             secp256k1_scalar t;
             int j;
             int now = testrand_int(15) + 1;
-            if (now + i > 256) {
-                now = 256 - i;
+            if (now + i > SECP256K1_CURVE_BITS) {
+                now = SECP256K1_CURVE_BITS - i;
             }
-            secp256k1_scalar_set_int(&t, secp256k1_scalar_get_bits_var(&s, 256 - now - i, now));
+            secp256k1_scalar_set_int(&t, secp256k1_scalar_get_bits_var(&s, SECP256K1_CURVE_BITS - now - i, now));
             for (j = 0; j < now; j++) {
                 secp256k1_scalar_add(&n, &n, &n);
             }
@@ -2431,7 +2431,7 @@ static void scalar_test(void) {
 }
 
 static void run_scalar_set_b32_seckey_tests(void) {
-    unsigned char b32[32];
+    unsigned char b32[SECP256K1_SCALAR_BYTES];
     secp256k1_scalar s1;
     secp256k1_scalar s2;
 
@@ -2478,16 +2478,16 @@ static void test_scalar_check_overflow(void) {
     for (i = 0; i < 2 * COUNT; i++) {
         int expected_overflow;
         int overflow = 0;
-        unsigned char b32[32];
+        unsigned char b32[SECP256K1_SCALAR_BYTES];
 
         testrand256(b32);
 
         /* Force top bits to be 0xFF sometimes to ensure we hit overflows */
         if (i % 2 == 0) {
-            memset(b32, 0xFF, 16);
+            memset(b32, 0xFF, sizeof(b32) / 2);
         }
 
-        expected_overflow = (memcmp(b32, secp256k1_group_order_bytes, 32) >= 0);
+        expected_overflow = (memcmp(b32, secp256k1_group_order_bytes, sizeof(b32)) >= 0);
 
         secp256k1_scalar_set_b32(&s, b32, &overflow);
         CHECK(overflow == expected_overflow);
@@ -3179,7 +3179,7 @@ static void run_field_convert(void) {
         0x22232425UL, 0x26272829UL, 0x33343536UL, 0x37383940UL
     );
     secp256k1_fe fe2;
-    unsigned char b322[32];
+    unsigned char b322[SECP256K1_FE_BYTES];
     secp256k1_fe_storage fes2;
     /* Check conversions to fe. */
     CHECK(secp256k1_fe_set_b32_limit(&fe2, b32));
@@ -3188,7 +3188,7 @@ static void run_field_convert(void) {
     CHECK(secp256k1_fe_equal(&fe, &fe2));
     /* Check conversion from fe. */
     secp256k1_fe_get_b32(b322, &fe);
-    CHECK(memcmp(b322, b32, 32) == 0);
+    CHECK(memcmp(b322, b32, sizeof(b32)) == 0);
     secp256k1_fe_to_storage(&fes2, &fe);
     CHECK(memcmp(&fes2, &fes, sizeof(fes)) == 0);
 }
@@ -3201,8 +3201,8 @@ static void run_field_be32_overflow(void) {
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
             0xFF, 0xFF, 0xFF, 0xFE, 0xFF, 0xFF, 0xFC, 0x2F,
         };
-        static const unsigned char zero[32] = { 0x00 };
-        unsigned char out[32];
+        static const unsigned char zero[SECP256K1_FE_BYTES] = { 0x00 };
+        unsigned char out[SECP256K1_FE_BYTES];
         secp256k1_fe fe;
         CHECK(secp256k1_fe_set_b32_limit(&fe, zero_overflow) == 0);
         secp256k1_fe_set_b32_mod(&fe, zero_overflow);
@@ -3210,7 +3210,7 @@ static void run_field_be32_overflow(void) {
         secp256k1_fe_normalize(&fe);
         CHECK(secp256k1_fe_is_zero(&fe) == 1);
         secp256k1_fe_get_b32(out, &fe);
-        CHECK(memcmp(out, zero, 32) == 0);
+        CHECK(memcmp(out, zero, sizeof(out)) == 0);
     }
     {
         static const unsigned char one_overflow[32] = {
@@ -3225,14 +3225,14 @@ static void run_field_be32_overflow(void) {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
         };
-        unsigned char out[32];
+        unsigned char out[SECP256K1_FE_BYTES];
         secp256k1_fe fe;
         CHECK(secp256k1_fe_set_b32_limit(&fe, one_overflow) == 0);
         secp256k1_fe_set_b32_mod(&fe, one_overflow);
         secp256k1_fe_normalize(&fe);
         CHECK(secp256k1_fe_cmp_var(&fe, &secp256k1_fe_one) == 0);
         secp256k1_fe_get_b32(out, &fe);
-        CHECK(memcmp(out, one, 32) == 0);
+        CHECK(memcmp(out, one, sizeof(out)) == 0);
     }
     {
         static const unsigned char ff_overflow[32] = {
@@ -3247,7 +3247,7 @@ static void run_field_be32_overflow(void) {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x03, 0xD0,
         };
-        unsigned char out[32];
+        unsigned char out[SECP256K1_FE_BYTES];
         secp256k1_fe fe;
         const secp256k1_fe fe_ff = SECP256K1_FE_CONST(0, 0, 0, 0, 0, 0, 0x01, 0x000003d0);
         CHECK(secp256k1_fe_set_b32_limit(&fe, ff_overflow) == 0);
@@ -3255,7 +3255,7 @@ static void run_field_be32_overflow(void) {
         secp256k1_fe_normalize(&fe);
         CHECK(secp256k1_fe_cmp_var(&fe, &fe_ff) == 0);
         secp256k1_fe_get_b32(out, &fe);
-        CHECK(memcmp(out, ff, 32) == 0);
+        CHECK(memcmp(out, ff, sizeof(out)) == 0);
     }
 }
 
@@ -3826,7 +3826,7 @@ static void run_inverse_tests(void)
          SECP256K1_SCALAR_CONST(0x000013af, 0x1105bfe7, 0xa6bbd7fb, 0x3d638f99, 0x3b266b02, 0x072fb8bc, 0x39251130, 0x2e0fd0ea)}
     };
     int i, var, testrand;
-    unsigned char b32[32];
+    unsigned char b32[SECP256K1_FE_BYTES];
     secp256k1_fe x_fe;
     secp256k1_scalar x_scalar;
     memset(b32, 0, sizeof(b32));
@@ -3849,8 +3849,8 @@ static void run_inverse_tests(void)
     }
     /* Test inputs 0..999 and their respective negations. */
     for (i = 0; i < 1000; ++i) {
-        b32[31] = i & 0xff;
-        b32[30] = (i >> 8) & 0xff;
+        b32[sizeof(b32) - 1] = i & 0xff;
+        b32[sizeof(b32) - 2] = (i >> 8) & 0xff;
         secp256k1_scalar_set_b32(&x_scalar, b32, NULL);
         secp256k1_fe_set_b32_mod(&x_fe, b32);
         for (var = 0; var <= 1; ++var) {
@@ -4327,7 +4327,7 @@ static void test_ge_bytes(void) {
     int i;
 
     for (i = 0; i < COUNT + 1; i++) {
-        unsigned char buf[64];
+        unsigned char buf[2 * SECP256K1_FE_BYTES];
         secp256k1_ge p, q;
 
         if (i == 0) {
@@ -4546,7 +4546,7 @@ static void run_ecmult_pre_g(void) {
 
     /* Check the first entry from the pre_g_128 table. */
     secp256k1_gej_set_ge(&gj, &secp256k1_ge_const_g);
-    for (i = 0; i < 128; ++i) {
+    for (i = 0; i < SECP256K1_CURVE_BITS / 2; ++i) {
       secp256k1_gej_double_var(&gj, &gj, NULL);
     }
     secp256k1_ge_set_gej(&g, &gj);
@@ -5571,14 +5571,14 @@ static void run_ecmult_multi_tests(void) {
 
 static void test_wnaf(const secp256k1_scalar *number, int w) {
     secp256k1_scalar x, two, t;
-    int wnaf[256];
+    int wnaf[SECP256K1_CURVE_BITS];
     int zeroes = -1;
     int i;
     int bits;
     secp256k1_scalar_set_int(&x, 0);
     secp256k1_scalar_set_int(&two, 2);
-    bits = secp256k1_ecmult_wnaf(wnaf, 256, number, w);
-    CHECK(bits <= 256);
+    bits = secp256k1_ecmult_wnaf(wnaf, SECP256K1_CURVE_BITS, number, w);
+    CHECK(bits <= SECP256K1_CURVE_BITS);
     for (i = bits-1; i >= 0; i--) {
         int v = wnaf[i];
         secp256k1_scalar_mul(&x, &x, &two);
@@ -5735,7 +5735,7 @@ static void test_ecmult_accumulate(secp256k1_sha256* acc, const secp256k1_scalar
     secp256k1_gej gj, infj;
     secp256k1_ge r;
     secp256k1_gej rj[7];
-    unsigned char bytes[65];
+    unsigned char bytes[2 * SECP256K1_FE_BYTES + 1];
     size_t i;
     secp256k1_gej_set_ge(&gj, &secp256k1_ge_const_g);
     secp256k1_gej_set_infinity(&infj);
@@ -5791,7 +5791,7 @@ static void test_ecmult_constants_2bit(void) {
         secp256k1_scalar_negate(&x, &x);
         test_ecmult_accumulate(&acc, &x, scratch);
     };
-    for (i = 0; i < 256; ++i) {
+    for (i = 0; i < SECP256K1_CURVE_BITS; ++i) {
         for (j = 1; j < 256; j += 2) {
             int k;
             secp256k1_scalar_set_int(&x, j);
@@ -5815,7 +5815,7 @@ static void test_ecmult_constants_sha(uint32_t prefix, size_t iter, const unsign
      */
     secp256k1_scalar x;
     secp256k1_sha256 acc;
-    unsigned char b32[32];
+    unsigned char b32[SECP256K1_SCALAR_BYTES];
     unsigned char inp[6];
     size_t i;
     const secp256k1_hash_ctx *hash_ctx = &CTX->hash_ctx;
@@ -5834,12 +5834,12 @@ static void test_ecmult_constants_sha(uint32_t prefix, size_t iter, const unsign
     test_ecmult_accumulate(&acc, &x, scratch);
 
     for (i = 0; i < iter; ++i) {
-        secp256k1_sha256 gen;
+        secp256k1_curvehash gen;
         inp[4] = i & 0xff;
         inp[5] = (i >> 8) & 0xff;
-        secp256k1_sha256_initialize(&gen);
-        secp256k1_sha256_write(hash_ctx, &gen, inp, sizeof(inp));
-        secp256k1_sha256_finalize(hash_ctx, &gen, b32);
+        secp256k1_curvehash_initialize(&gen);
+        secp256k1_curvehash_write(hash_ctx, &gen, inp, sizeof(inp));
+        secp256k1_curvehash_finalize(hash_ctx, &gen, b32);
         secp256k1_scalar_set_b32(&x, b32, NULL);
         test_ecmult_accumulate(&acc, &x, scratch);
     }
@@ -5969,8 +5969,8 @@ static void run_ecmult_gen_blind(void) {
 /***** ENDOMORPHISH TESTS *****/
 static void test_scalar_split(const secp256k1_scalar* full) {
     secp256k1_scalar s, s1, slam;
-    const unsigned char zero[32] = {0};
-    unsigned char tmp[32];
+    const unsigned char zero[SECP256K1_SCALAR_BYTES] = {0};
+    unsigned char tmp[SECP256K1_SCALAR_BYTES];
 
     secp256k1_scalar_split_lambda(&s1, &slam, full);
 
@@ -5988,9 +5988,9 @@ static void test_scalar_split(const secp256k1_scalar* full) {
     }
 
     secp256k1_scalar_get_b32(tmp, &s1);
-    CHECK(memcmp(zero, tmp, 16) == 0);
+    CHECK(memcmp(zero, tmp, sizeof(tmp) / 2) == 0);
     secp256k1_scalar_get_b32(tmp, &slam);
-    CHECK(memcmp(zero, tmp, 16) == 0);
+    CHECK(memcmp(zero, tmp, sizeof(tmp) / 2) == 0);
 }
 
 
@@ -6018,16 +6018,16 @@ static void run_endomorphism_tests(void) {
 }
 
 static void ec_pubkey_parse_pointtest(const unsigned char *input, int xvalid, int yvalid) {
-    unsigned char pubkeyc[65];
+    unsigned char pubkeyc[2 * SECP256K1_FE_BYTES + 1];
     secp256k1_pubkey pubkey;
     secp256k1_ge ge;
     size_t pubkeyclen;
 
-    for (pubkeyclen = 3; pubkeyclen <= 65; pubkeyclen++) {
+    for (pubkeyclen = 3; pubkeyclen <= 2 * SECP256K1_FE_BYTES + 1; pubkeyclen++) {
         /* Smaller sizes are tested exhaustively elsewhere. */
         int32_t i;
-        memcpy(&pubkeyc[1], input, 64);
-        SECP256K1_CHECKMEM_UNDEFINE(&pubkeyc[pubkeyclen], 65 - pubkeyclen);
+        memcpy(&pubkeyc[1], input, 2 * SECP256K1_FE_BYTES);
+        SECP256K1_CHECKMEM_UNDEFINE(&pubkeyc[pubkeyclen], (2 * SECP256K1_FE_BYTES + 1) - pubkeyclen);
         for (i = 0; i < 256; i++) {
             /* Try all type bytes. */
             int xpass;
@@ -6035,27 +6035,27 @@ static void ec_pubkey_parse_pointtest(const unsigned char *input, int xvalid, in
             int ysign;
             pubkeyc[0] = i;
             /* What sign does this point have? */
-            ysign = (input[63] & 1) + 2;
+            ysign = (input[2 * SECP256K1_FE_BYTES - 1] & 1) + 2;
             /* For the current type (i) do we expect parsing to work? Handled all of compressed/uncompressed/hybrid. */
-            xpass = xvalid && (pubkeyclen == 33) && ((i & 254) == 2);
+            xpass = xvalid && (pubkeyclen == SECP256K1_FE_BYTES + 1) && ((i & 254) == 2);
             /* Do we expect a parse and re-serialize as uncompressed to give a matching y? */
-            ypass = xvalid && yvalid && ((i & 4) == ((pubkeyclen == 65) << 2)) &&
-                ((i == 4) || ((i & 251) == ysign)) && ((pubkeyclen == 33) || (pubkeyclen == 65));
+            ypass = xvalid && yvalid && ((i & 4) == ((pubkeyclen == 2 * SECP256K1_FE_BYTES + 1) << 2)) &&
+                ((i == 4) || ((i & 251) == ysign)) && ((pubkeyclen == SECP256K1_FE_BYTES + 1) || (pubkeyclen == 2 * SECP256K1_FE_BYTES + 1));
             if (xpass || ypass) {
                 /* These cases must parse. */
-                unsigned char pubkeyo[65];
+                unsigned char pubkeyo[2 * SECP256K1_FE_BYTES + 1];
                 size_t outl;
                 memset(&pubkey, 0, sizeof(pubkey));
                 SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
                 CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, pubkeyclen) == 1);
                 SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
-                outl = 65;
-                SECP256K1_CHECKMEM_UNDEFINE(pubkeyo, 65);
+                outl = 2 * SECP256K1_FE_BYTES + 1;
+                SECP256K1_CHECKMEM_UNDEFINE(pubkeyo, 2 * SECP256K1_FE_BYTES + 1);
                 CHECK(secp256k1_ec_pubkey_serialize(CTX, pubkeyo, &outl, &pubkey, SECP256K1_EC_COMPRESSED) == 1);
                 SECP256K1_CHECKMEM_CHECK(pubkeyo, outl);
-                CHECK(outl == 33);
-                CHECK(memcmp(&pubkeyo[1], &pubkeyc[1], 32) == 0);
-                CHECK((pubkeyclen != 33) || (pubkeyo[0] == pubkeyc[0]));
+                CHECK(outl == SECP256K1_FE_BYTES + 1);
+                CHECK(memcmp(&pubkeyo[1], &pubkeyc[1], SECP256K1_FE_BYTES) == 0);
+                CHECK((pubkeyclen != SECP256K1_FE_BYTES + 1) || (pubkeyo[0] == pubkeyc[0]));
                 if (ypass) {
                     /* This test isn't always done because we decode with alternative signs, so the y won't match. */
                     CHECK(pubkeyo[0] == ysign);
@@ -6064,13 +6064,13 @@ static void ec_pubkey_parse_pointtest(const unsigned char *input, int xvalid, in
                     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
                     secp256k1_pubkey_save(&pubkey, &ge);
                     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
-                    outl = 65;
-                    SECP256K1_CHECKMEM_UNDEFINE(pubkeyo, 65);
+                    outl = 2 * SECP256K1_FE_BYTES + 1;
+                    SECP256K1_CHECKMEM_UNDEFINE(pubkeyo, 2 * SECP256K1_FE_BYTES + 1);
                     CHECK(secp256k1_ec_pubkey_serialize(CTX, pubkeyo, &outl, &pubkey, SECP256K1_EC_UNCOMPRESSED) == 1);
                     SECP256K1_CHECKMEM_CHECK(pubkeyo, outl);
-                    CHECK(outl == 65);
+                    CHECK(outl == 2 * SECP256K1_FE_BYTES + 1);
                     CHECK(pubkeyo[0] == 4);
-                    CHECK(memcmp(&pubkeyo[1], input, 64) == 0);
+                    CHECK(memcmp(&pubkeyo[1], input, 2 * SECP256K1_FE_BYTES) == 0);
                 }
             } else {
                 /* These cases must fail to parse. */
@@ -6269,7 +6269,7 @@ static void run_ec_pubkey_parse_test(void) {
         0x07, 0x02, 0x9B, 0xFC, 0xDB, 0x2D, 0xCE, 0x28, 0xD9, 0x59, 0xF2, 0x81, 0x5B, 0x16, 0xF8, 0x17,
         0x98, 0x00
     };
-    unsigned char sout[65];
+    unsigned char sout[2 * SECP256K1_FE_BYTES + 1];
     unsigned char shortkey[2] = { 0 };
     secp256k1_ge ge;
     secp256k1_pubkey pubkey;
@@ -6277,8 +6277,8 @@ static void run_ec_pubkey_parse_test(void) {
     int32_t i;
 
     /* Nothing should be reading this far into pubkeyc and pubkeyc_comp. */
-    SECP256K1_CHECKMEM_UNDEFINE(&pubkeyc[65], 1);
-    SECP256K1_CHECKMEM_UNDEFINE(&pubkeyc_comp[33], 1);
+    SECP256K1_CHECKMEM_UNDEFINE(&pubkeyc[2 * SECP256K1_FE_BYTES + 1], 1);
+    SECP256K1_CHECKMEM_UNDEFINE(&pubkeyc_comp[SECP256K1_FE_BYTES + 1], 1);
     /* Zero length claimed, fail, zeroize, no illegal arg error. */
     memset(&pubkey, 0xfe, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(shortkey, 2);
@@ -6311,34 +6311,34 @@ static void run_ec_pubkey_parse_test(void) {
     memset(&pubkey, 0xfe, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
     /* 33 bytes claimed on otherwise valid input starting with 0x04, fail, zeroize output, no illegal arg error. */
-    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, 33) == 0);
+    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, SECP256K1_FE_BYTES + 1) == 0);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK_ILLEGAL(CTX, secp256k1_pubkey_load(CTX, &ge, &pubkey));
     /* NULL pubkey, illegal arg error. Pubkey isn't rewritten before this step, since it's NULL into the parser. */
-    CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_parse(CTX, NULL, pubkeyc, 65));
+    CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_parse(CTX, NULL, pubkeyc, 2 * SECP256K1_FE_BYTES + 1));
     /* NULL input string. Illegal arg and zeroize output. */
     memset(&pubkey, 0xfe, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
-    CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_parse(CTX, &pubkey, NULL, 65));
+    CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_parse(CTX, &pubkey, NULL, 2 * SECP256K1_FE_BYTES + 1));
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK_ILLEGAL(CTX, secp256k1_pubkey_load(CTX, &ge, &pubkey));
     /* 64 bytes claimed on input starting with 0x04, fail, zeroize output, no illegal arg error. */
     memset(&pubkey, 0xfe, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
-    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, 64) == 0);
+    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, 2 * SECP256K1_FE_BYTES) == 0);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK_ILLEGAL(CTX, secp256k1_pubkey_load(CTX, &ge, &pubkey));
     /* 66 bytes claimed, fail, zeroize output, no illegal arg error. */
     memset(&pubkey, 0xfe, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
-    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, 66) == 0);
+    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, 2 * SECP256K1_FE_BYTES + 2) == 0);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK_ILLEGAL(CTX, secp256k1_pubkey_load(CTX, &ge, &pubkey));
     /* Valid parse. */
     memset(&pubkey, 0, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
-    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, 65) == 1);
-    CHECK(secp256k1_ec_pubkey_parse(secp256k1_context_static, &pubkey, pubkeyc, 65) == 1);
+    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc, 2 * SECP256K1_FE_BYTES + 1) == 1);
+    CHECK(secp256k1_ec_pubkey_parse(secp256k1_context_static, &pubkey, pubkeyc, 2 * SECP256K1_FE_BYTES + 1) == 1);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&ge, sizeof(ge));
     CHECK(secp256k1_pubkey_load(CTX, &ge, &pubkey) == 1);
@@ -6347,44 +6347,44 @@ static void run_ec_pubkey_parse_test(void) {
     SECP256K1_CHECKMEM_CHECK(&ge.infinity, sizeof(ge.infinity));
     CHECK(secp256k1_ge_eq_var(&ge, &secp256k1_ge_const_g));
     /* secp256k1_ec_pubkey_serialize illegal args. */
-    len = 65;
+    len = 2 * SECP256K1_FE_BYTES + 1;
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_serialize(CTX, NULL, &len, &pubkey, SECP256K1_EC_UNCOMPRESSED));
     CHECK(len == 0);
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_serialize(CTX, sout, NULL, &pubkey, SECP256K1_EC_UNCOMPRESSED));
-    len = 65;
-    SECP256K1_CHECKMEM_UNDEFINE(sout, 65);
+    len = 2 * SECP256K1_FE_BYTES + 1;
+    SECP256K1_CHECKMEM_UNDEFINE(sout, 2 * SECP256K1_FE_BYTES + 1);
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_serialize(CTX, sout, &len, NULL, SECP256K1_EC_UNCOMPRESSED));
-    SECP256K1_CHECKMEM_CHECK(sout, 65);
+    SECP256K1_CHECKMEM_CHECK(sout, 2 * SECP256K1_FE_BYTES + 1);
     CHECK(len == 0);
-    len = 65;
+    len = 2 * SECP256K1_FE_BYTES + 1;
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_serialize(CTX, sout, &len, &pubkey, ~0));
     CHECK(len == 0);
-    len = 65;
-    SECP256K1_CHECKMEM_UNDEFINE(sout, 65);
+    len = 2 * SECP256K1_FE_BYTES + 1;
+    SECP256K1_CHECKMEM_UNDEFINE(sout, 2 * SECP256K1_FE_BYTES + 1);
     CHECK(secp256k1_ec_pubkey_serialize(CTX, sout, &len, &pubkey, SECP256K1_EC_UNCOMPRESSED) == 1);
-    SECP256K1_CHECKMEM_CHECK(sout, 65);
-    CHECK(len == 65);
+    SECP256K1_CHECKMEM_CHECK(sout, 2 * SECP256K1_FE_BYTES + 1);
+    CHECK(len == 2 * SECP256K1_FE_BYTES + 1);
     /* Multiple illegal args. Should still set arg error only once. */
-    CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_parse(CTX, NULL, NULL, 65));
+    CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_parse(CTX, NULL, NULL, 2 * SECP256K1_FE_BYTES + 1));
 
     /* Compressed public key parsing and serialization. */
     /* 32 bytes claimed on otherwise valid compressed input starting with 0x02, fail, zeroize output, no illegal arg error. */
     memset(&pubkey, 0xfe, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
-    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc_comp, 32) == 0);
+    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc_comp, SECP256K1_FE_BYTES) == 0);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK_ILLEGAL(CTX, secp256k1_pubkey_load(CTX, &ge, &pubkey));
     /* 34 bytes claimed on otherwise valid compressed input starting with 0x02, fail, zeroize output, no illegal arg error. */
     memset(&pubkey, 0xfe, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
-    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc_comp, 34) == 0);
+    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc_comp, SECP256K1_FE_BYTES + 2) == 0);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK_ILLEGAL(CTX, secp256k1_pubkey_load(CTX, &ge, &pubkey));
     /* Valid compressed parse at length 33. */
     memset(&pubkey, 0, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
-    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc_comp, 33) == 1);
-    CHECK(secp256k1_ec_pubkey_parse(secp256k1_context_static, &pubkey, pubkeyc_comp, 33) == 1);
+    CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, pubkeyc_comp, SECP256K1_FE_BYTES + 1) == 1);
+    CHECK(secp256k1_ec_pubkey_parse(secp256k1_context_static, &pubkey, pubkeyc_comp, SECP256K1_FE_BYTES + 1) == 1);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&ge, sizeof(ge));
     CHECK(secp256k1_pubkey_load(CTX, &ge, &pubkey) == 1);
@@ -6393,16 +6393,16 @@ static void run_ec_pubkey_parse_test(void) {
     SECP256K1_CHECKMEM_CHECK(&ge.infinity, sizeof(ge.infinity));
     CHECK(secp256k1_ge_eq_var(&ge, &secp256k1_ge_const_g));
     /* secp256k1_ec_pubkey_serialize with too small output buffer, illegal arg error. Length is left untouched. */
-    len = 32;
+    len = SECP256K1_FE_BYTES;
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_serialize(CTX, sout, &len, &pubkey, SECP256K1_EC_COMPRESSED));
-    CHECK(len == 32);
+    CHECK(len == SECP256K1_FE_BYTES);
     /* Valid compressed serialization, must round-trip to the input. */
-    len = 33;
-    SECP256K1_CHECKMEM_UNDEFINE(sout, 65);
+    len = SECP256K1_FE_BYTES + 1;
+    SECP256K1_CHECKMEM_UNDEFINE(sout, 2 * SECP256K1_FE_BYTES + 1);
     CHECK(secp256k1_ec_pubkey_serialize(CTX, sout, &len, &pubkey, SECP256K1_EC_COMPRESSED) == 1);
-    SECP256K1_CHECKMEM_CHECK(sout, 33);
-    CHECK(len == 33);
-    CHECK(memcmp(sout, pubkeyc_comp, 33) == 0);
+    SECP256K1_CHECKMEM_CHECK(sout, SECP256K1_FE_BYTES + 1);
+    CHECK(len == SECP256K1_FE_BYTES + 1);
+    CHECK(memcmp(sout, pubkeyc_comp, SECP256K1_FE_BYTES + 1) == 0);
 
     /* Try a bunch of prefabbed points with all possible encodings. */
     for (i = 0; i < SECP256K1_EC_PARSE_TEST_NVALID; i++) {
@@ -6419,8 +6419,8 @@ static void run_ec_pubkey_parse_test(void) {
 static void run_eckey_edge_case_test(void) {
     const unsigned char *orderc = secp256k1_group_order_bytes;
     const unsigned char zeros[sizeof(secp256k1_pubkey)] = {0x00};
-    unsigned char ctmp[33];
-    unsigned char ctmp2[33];
+    unsigned char ctmp[SECP256K1_FE_BYTES + 1];
+    unsigned char ctmp2[SECP256K1_FE_BYTES + 1];
     secp256k1_pubkey pubkey;
     secp256k1_pubkey pubkey2;
     secp256k1_pubkey pubkey_one;
@@ -6435,7 +6435,7 @@ static void run_eckey_edge_case_test(void) {
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK(memcmp(&pubkey, zeros, sizeof(secp256k1_pubkey)) == 0);
     /* Maximum value is too large, reject. */
-    memset(ctmp, 255, 32);
+    memset(ctmp, 255, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp) == 0);
     memset(&pubkey, 1, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
@@ -6443,7 +6443,7 @@ static void run_eckey_edge_case_test(void) {
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK(memcmp(&pubkey, zeros, sizeof(secp256k1_pubkey)) == 0);
     /* Zero is too small, reject. */
-    memset(ctmp, 0, 32);
+    memset(ctmp, 0, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp) == 0);
     memset(&pubkey, 1, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
@@ -6451,7 +6451,7 @@ static void run_eckey_edge_case_test(void) {
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK(memcmp(&pubkey, zeros, sizeof(secp256k1_pubkey)) == 0);
     /* One must be accepted. */
-    ctmp[31] = 0x01;
+    ctmp[SECP256K1_SCALAR_BYTES - 1] = 0x01;
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp) == 1);
     memset(&pubkey, 0, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
@@ -6460,8 +6460,8 @@ static void run_eckey_edge_case_test(void) {
     CHECK(memcmp(&pubkey, zeros, sizeof(secp256k1_pubkey)) > 0);
     pubkey_one = pubkey;
     /* Group order + 1 is too large, reject. */
-    memcpy(ctmp, orderc, 32);
-    ctmp[31] = 0x42;
+    memcpy(ctmp, orderc, SECP256K1_SCALAR_BYTES);
+    ctmp[SECP256K1_SCALAR_BYTES - 1] = orderc[SECP256K1_SCALAR_BYTES - 1] + 1;
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp) == 0);
     memset(&pubkey, 1, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
@@ -6469,7 +6469,7 @@ static void run_eckey_edge_case_test(void) {
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(pubkey));
     CHECK(memcmp(&pubkey, zeros, sizeof(secp256k1_pubkey)) == 0);
     /* -1 must be accepted. */
-    ctmp[31] = 0x40;
+    ctmp[SECP256K1_SCALAR_BYTES - 1] = orderc[SECP256K1_SCALAR_BYTES - 1] - 1;
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp) == 1);
     memset(&pubkey, 0, sizeof(pubkey));
     SECP256K1_CHECKMEM_UNDEFINE(&pubkey, sizeof(pubkey));
@@ -6478,42 +6478,42 @@ static void run_eckey_edge_case_test(void) {
     CHECK(memcmp(&pubkey, zeros, sizeof(secp256k1_pubkey)) > 0);
     pubkey_negone = pubkey;
     /* Tweak of zero leaves the value unchanged. */
-    memset(ctmp2, 0, 32);
+    memset(ctmp2, 0, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ec_seckey_tweak_add(CTX, ctmp, ctmp2) == 1);
-    CHECK(memcmp(orderc, ctmp, 31) == 0 && ctmp[31] == 0x40);
+    CHECK(memcmp(orderc, ctmp, SECP256K1_SCALAR_BYTES - 1) == 0 && ctmp[SECP256K1_SCALAR_BYTES - 1] == orderc[SECP256K1_SCALAR_BYTES - 1] - 1);
     memcpy(&pubkey2, &pubkey, sizeof(pubkey));
     CHECK(secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, ctmp2) == 1);
     CHECK(memcmp(&pubkey, &pubkey2, sizeof(pubkey)) == 0);
     /* Multiply tweak of zero zeroizes the output. */
     CHECK(secp256k1_ec_seckey_tweak_mul(CTX, ctmp, ctmp2) == 0);
-    CHECK(memcmp(zeros, ctmp, 32) == 0);
+    CHECK(memcmp(zeros, ctmp, SECP256K1_SCALAR_BYTES) == 0);
     CHECK(secp256k1_ec_pubkey_tweak_mul(CTX, &pubkey, ctmp2) == 0);
     CHECK(memcmp(&pubkey, zeros, sizeof(pubkey)) == 0);
     memcpy(&pubkey, &pubkey2, sizeof(pubkey));
     /* If seckey_tweak_add or seckey_tweak_mul are called with an overflowing
     seckey, the seckey is zeroized. */
-    memcpy(ctmp, orderc, 32);
-    memset(ctmp2, 0, 32);
-    ctmp2[31] = 0x01;
+    memcpy(ctmp, orderc, SECP256K1_SCALAR_BYTES);
+    memset(ctmp2, 0, SECP256K1_SCALAR_BYTES);
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 0x01;
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp2) == 1);
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp) == 0);
     CHECK(secp256k1_ec_seckey_tweak_add(CTX, ctmp, ctmp2) == 0);
-    CHECK(memcmp(zeros, ctmp, 32) == 0);
-    memcpy(ctmp, orderc, 32);
+    CHECK(memcmp(zeros, ctmp, SECP256K1_SCALAR_BYTES) == 0);
+    memcpy(ctmp, orderc, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ec_seckey_tweak_mul(CTX, ctmp, ctmp2) == 0);
-    CHECK(memcmp(zeros, ctmp, 32) == 0);
+    CHECK(memcmp(zeros, ctmp, SECP256K1_SCALAR_BYTES) == 0);
     /* If seckey_tweak_add or seckey_tweak_mul are called with an overflowing
     tweak, the seckey is zeroized. */
-    memcpy(ctmp, orderc, 32);
-    ctmp[31] = 0x40;
+    memcpy(ctmp, orderc, SECP256K1_SCALAR_BYTES);
+    ctmp[SECP256K1_SCALAR_BYTES - 1] = orderc[SECP256K1_SCALAR_BYTES - 1] - 1;
     CHECK(secp256k1_ec_seckey_tweak_add(CTX, ctmp, orderc) == 0);
-    CHECK(memcmp(zeros, ctmp, 32) == 0);
-    memcpy(ctmp, orderc, 32);
-    ctmp[31] = 0x40;
+    CHECK(memcmp(zeros, ctmp, SECP256K1_SCALAR_BYTES) == 0);
+    memcpy(ctmp, orderc, SECP256K1_SCALAR_BYTES);
+    ctmp[SECP256K1_SCALAR_BYTES - 1] = orderc[SECP256K1_SCALAR_BYTES - 1] - 1;
     CHECK(secp256k1_ec_seckey_tweak_mul(CTX, ctmp, orderc) == 0);
-    CHECK(memcmp(zeros, ctmp, 32) == 0);
-    memcpy(ctmp, orderc, 32);
-    ctmp[31] = 0x40;
+    CHECK(memcmp(zeros, ctmp, SECP256K1_SCALAR_BYTES) == 0);
+    memcpy(ctmp, orderc, SECP256K1_SCALAR_BYTES);
+    ctmp[SECP256K1_SCALAR_BYTES - 1] = orderc[SECP256K1_SCALAR_BYTES - 1] - 1;
     /* If pubkey_tweak_add or pubkey_tweak_mul are called with an overflowing
     tweak, the pubkey is zeroized. */
     CHECK(secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, orderc) == 0);
@@ -6525,54 +6525,54 @@ static void run_eckey_edge_case_test(void) {
     /* If the resulting key in secp256k1_ec_seckey_tweak_add and
      * secp256k1_ec_pubkey_tweak_add is 0 the functions fail and in the latter
      * case the pubkey is zeroized. */
-    memcpy(ctmp, orderc, 32);
-    ctmp[31] = 0x40;
-    memset(ctmp2, 0, 32);
-    ctmp2[31] = 1;
+    memcpy(ctmp, orderc, SECP256K1_SCALAR_BYTES);
+    ctmp[SECP256K1_SCALAR_BYTES - 1] = orderc[SECP256K1_SCALAR_BYTES - 1] - 1;
+    memset(ctmp2, 0, SECP256K1_SCALAR_BYTES);
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 1;
     CHECK(secp256k1_ec_seckey_tweak_add(CTX, ctmp2, ctmp) == 0);
-    CHECK(memcmp(zeros, ctmp2, 32) == 0);
-    ctmp2[31] = 1;
+    CHECK(memcmp(zeros, ctmp2, SECP256K1_SCALAR_BYTES) == 0);
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 1;
     CHECK(secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, ctmp2) == 0);
     CHECK(memcmp(&pubkey, zeros, sizeof(pubkey)) == 0);
     memcpy(&pubkey, &pubkey2, sizeof(pubkey));
     /* Tweak computation wraps and results in a key of 1. */
-    ctmp2[31] = 2;
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 2;
     CHECK(secp256k1_ec_seckey_tweak_add(CTX, ctmp2, ctmp) == 1);
-    CHECK(memcmp(ctmp2, zeros, 31) == 0 && ctmp2[31] == 1);
-    ctmp2[31] = 2;
+    CHECK(memcmp(ctmp2, zeros, SECP256K1_SCALAR_BYTES - 1) == 0 && ctmp2[SECP256K1_SCALAR_BYTES - 1] == 1);
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 2;
     CHECK(secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, ctmp2) == 1);
-    ctmp2[31] = 1;
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 1;
     CHECK(secp256k1_ec_pubkey_create(CTX, &pubkey2, ctmp2) == 1);
     CHECK(memcmp(&pubkey, &pubkey2, sizeof(pubkey)) == 0);
     /* Tweak mul * 2 = 1+1. */
     CHECK(secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, ctmp2) == 1);
-    ctmp2[31] = 2;
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 2;
     CHECK(secp256k1_ec_pubkey_tweak_mul(CTX, &pubkey2, ctmp2) == 1);
     CHECK(memcmp(&pubkey, &pubkey2, sizeof(pubkey)) == 0);
     /* Zeroize pubkey on parse error. */
-    memset(&pubkey, 0, 32);
+    memset(&pubkey, 0, SECP256K1_FE_BYTES);
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, ctmp2));
     CHECK(memcmp(&pubkey, zeros, sizeof(pubkey)) == 0);
     memcpy(&pubkey, &pubkey2, sizeof(pubkey));
-    memset(&pubkey2, 0, 32);
+    memset(&pubkey2, 0, SECP256K1_FE_BYTES);
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_tweak_mul(CTX, &pubkey2, ctmp2));
     CHECK(memcmp(&pubkey2, zeros, sizeof(pubkey2)) == 0);
     /* Plain argument errors. */
     CHECK(secp256k1_ec_seckey_verify(CTX, ctmp) == 1);
     CHECK_ILLEGAL(CTX, secp256k1_ec_seckey_verify(CTX, NULL));
-    memset(ctmp2, 0, 32);
-    ctmp2[31] = 4;
+    memset(ctmp2, 0, SECP256K1_SCALAR_BYTES);
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 4;
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_tweak_add(CTX, NULL, ctmp2));
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, NULL));
-    memset(ctmp2, 0, 32);
-    ctmp2[31] = 4;
+    memset(ctmp2, 0, SECP256K1_SCALAR_BYTES);
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 4;
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_tweak_mul(CTX, NULL, ctmp2));
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_tweak_mul(CTX, &pubkey, NULL));
-    memset(ctmp2, 0, 32);
+    memset(ctmp2, 0, SECP256K1_SCALAR_BYTES);
     CHECK_ILLEGAL(CTX, secp256k1_ec_seckey_tweak_add(CTX, NULL, ctmp2));
     CHECK_ILLEGAL(CTX, secp256k1_ec_seckey_tweak_add(CTX, ctmp, NULL));
-    memset(ctmp2, 0, 32);
-    ctmp2[31] = 1;
+    memset(ctmp2, 0, SECP256K1_SCALAR_BYTES);
+    ctmp2[SECP256K1_SCALAR_BYTES - 1] = 1;
     CHECK_ILLEGAL(CTX, secp256k1_ec_seckey_tweak_mul(CTX, NULL, ctmp2));
     CHECK_ILLEGAL(CTX, secp256k1_ec_seckey_tweak_mul(CTX, ctmp, NULL));
     CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_create(CTX, NULL, ctmp));
@@ -6602,10 +6602,10 @@ static void run_eckey_edge_case_test(void) {
     CHECK(secp256k1_ec_pubkey_combine(CTX, &pubkey, pubkeys, 1) == 1);
     SECP256K1_CHECKMEM_CHECK(&pubkey, sizeof(secp256k1_pubkey));
     CHECK(memcmp(&pubkey, zeros, sizeof(secp256k1_pubkey)) > 0);
-    len = 33;
+    len = SECP256K1_FE_BYTES + 1;
     CHECK(secp256k1_ec_pubkey_serialize(CTX, ctmp, &len, &pubkey, SECP256K1_EC_COMPRESSED) == 1);
     CHECK(secp256k1_ec_pubkey_serialize(CTX, ctmp2, &len, &pubkey_negone, SECP256K1_EC_COMPRESSED) == 1);
-    CHECK(memcmp(ctmp, ctmp2, 33) == 0);
+    CHECK(memcmp(ctmp, ctmp2, SECP256K1_FE_BYTES + 1) == 0);
     /* Result is infinity. */
     pubkeys[0] = &pubkey_one;
     pubkeys[1] = &pubkey_negone;
@@ -6629,10 +6629,10 @@ static void run_eckey_edge_case_test(void) {
         CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_combine(CTX, &result, pubkeys, 3));
         pubkeys[i] = original_ptr;
     }
-    len = 33;
+    len = SECP256K1_FE_BYTES + 1;
     CHECK(secp256k1_ec_pubkey_serialize(CTX, ctmp, &len, &pubkey, SECP256K1_EC_COMPRESSED) == 1);
     CHECK(secp256k1_ec_pubkey_serialize(CTX, ctmp2, &len, &pubkey_one, SECP256K1_EC_COMPRESSED) == 1);
-    CHECK(memcmp(ctmp, ctmp2, 33) == 0);
+    CHECK(memcmp(ctmp, ctmp2, SECP256K1_FE_BYTES + 1) == 0);
     /* Adds to two. */
     pubkeys[1] = &pubkey_one;
     memset(&pubkey, 255, sizeof(secp256k1_pubkey));
@@ -6643,33 +6643,33 @@ static void run_eckey_edge_case_test(void) {
 }
 
 static void run_eckey_negate_test(void) {
-    unsigned char seckey[32];
-    unsigned char seckey_tmp[32];
+    unsigned char seckey[SECP256K1_SCALAR_BYTES];
+    unsigned char seckey_tmp[SECP256K1_SCALAR_BYTES];
 
     testutil_random_scalar_order_b32(seckey);
-    memcpy(seckey_tmp, seckey, 32);
+    memcpy(seckey_tmp, seckey, SECP256K1_SCALAR_BYTES);
 
     /* Verify negation changes the key and changes it back */
     CHECK(secp256k1_ec_seckey_negate(CTX, seckey) == 1);
-    CHECK(memcmp(seckey, seckey_tmp, 32) != 0);
+    CHECK(memcmp(seckey, seckey_tmp, SECP256K1_SCALAR_BYTES) != 0);
     CHECK(secp256k1_ec_seckey_negate(CTX, seckey) == 1);
-    CHECK(memcmp(seckey, seckey_tmp, 32) == 0);
+    CHECK(memcmp(seckey, seckey_tmp, SECP256K1_SCALAR_BYTES) == 0);
 
     /* Negating all 0s fails */
-    memset(seckey, 0, 32);
-    memset(seckey_tmp, 0, 32);
+    memset(seckey, 0, SECP256K1_SCALAR_BYTES);
+    memset(seckey_tmp, 0, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ec_seckey_negate(CTX, seckey) == 0);
     /* Check that seckey is not modified */
-    CHECK(memcmp(seckey, seckey_tmp, 32) == 0);
+    CHECK(memcmp(seckey, seckey_tmp, SECP256K1_SCALAR_BYTES) == 0);
 
     /* Negating an overflowing seckey fails and the seckey is zeroed. In this
      * test, the seckey has 16 random bytes to ensure that ec_seckey_negate
      * doesn't just set seckey to a constant value in case of failure. */
     testutil_random_scalar_order_b32(seckey);
-    memset(seckey, 0xFF, 16);
-    memset(seckey_tmp, 0, 32);
+    memset(seckey, 0xFF, SECP256K1_SCALAR_BYTES / 2);
+    memset(seckey_tmp, 0, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_ec_seckey_negate(CTX, seckey) == 0);
-    CHECK(memcmp(seckey, seckey_tmp, 32) == 0);
+    CHECK(memcmp(seckey, seckey_tmp, SECP256K1_SCALAR_BYTES) == 0);
 }
 
 static void random_sign(secp256k1_scalar *sigr, secp256k1_scalar *sigs, const secp256k1_scalar *key, const secp256k1_scalar *msg, int *recid) {
@@ -6716,7 +6716,7 @@ static int precomputed_nonce_function(unsigned char *nonce32, const unsigned cha
     (void)msg32;
     (void)key32;
     (void)algo16;
-    memcpy(nonce32, data, 32);
+    memcpy(nonce32, data, SECP256K1_SCALAR_BYTES);
     return (counter == 0);
 }
 
@@ -6731,16 +6731,16 @@ static int nonce_function_test_fail(unsigned char *nonce32, const unsigned char 
 static int nonce_function_test_retry(unsigned char *nonce32, const unsigned char *msg32, const unsigned char *key32, const unsigned char *algo16, void *data, unsigned int counter) {
    /* Dummy nonce generator that produces unacceptable nonces for the first several counter values. */
    if (counter < 3) {
-       memset(nonce32, counter==0 ? 0 : 255, 32);
+       memset(nonce32, counter==0 ? 0 : 255, SECP256K1_SCALAR_BYTES);
        if (counter == 2) {
-           nonce32[31]--;
+           nonce32[SECP256K1_SCALAR_BYTES - 1]--;
        }
        return 1;
    }
    if (counter < 5) {
-       memcpy(nonce32, secp256k1_group_order_bytes, 32);
+       memcpy(nonce32, secp256k1_group_order_bytes, SECP256K1_SCALAR_BYTES);
        if (counter == 4) {
-           nonce32[31]++;
+           nonce32[SECP256K1_SCALAR_BYTES - 1]++;
        }
        return 1;
    }
@@ -6759,15 +6759,15 @@ static int is_empty_signature(const secp256k1_ecdsa_signature *sig) {
 
 static void test_ecdsa_end_to_end(void) {
     unsigned char extra[32] = {0x00};
-    unsigned char privkey[32];
-    unsigned char message[32];
-    unsigned char privkey2[32];
+    unsigned char privkey[SECP256K1_SCALAR_BYTES];
+    unsigned char message[SECP256K1_SCALAR_BYTES];
+    unsigned char privkey2[SECP256K1_SCALAR_BYTES];
     secp256k1_ecdsa_signature signature[6];
     secp256k1_scalar r, s;
-    unsigned char sig[74];
-    size_t siglen = 74;
-    unsigned char pubkeyc[65];
-    size_t pubkeyclen = 65;
+    unsigned char sig[2 * SECP256K1_SCALAR_BYTES + 10];
+    size_t siglen = 2 * SECP256K1_SCALAR_BYTES + 10;
+    unsigned char pubkeyc[2 * SECP256K1_FE_BYTES + 1];
+    size_t pubkeyclen = 2 * SECP256K1_FE_BYTES + 1;
     secp256k1_pubkey pubkey;
     secp256k1_pubkey pubkey_tmp;
     unsigned char seckey[300];
@@ -6801,13 +6801,13 @@ static void test_ecdsa_end_to_end(void) {
     /* Verify private key import and export. */
     CHECK(ec_privkey_export_der(CTX, seckey, &seckeylen, privkey, testrand_bits(1) == 1));
     CHECK(ec_privkey_import_der(CTX, privkey2, seckey, seckeylen) == 1);
-    CHECK(memcmp(privkey, privkey2, 32) == 0);
+    CHECK(memcmp(privkey, privkey2, SECP256K1_SCALAR_BYTES) == 0);
 
     /* Optionally tweak the keys using addition. */
     if (testrand_int(3) == 0) {
         int ret1;
         int ret2;
-        unsigned char rnd[32];
+        unsigned char rnd[SECP256K1_SCALAR_BYTES];
         secp256k1_pubkey pubkey2;
         testrand256_test(rnd);
         ret1 = secp256k1_ec_seckey_tweak_add(CTX, privkey, rnd);
@@ -6824,7 +6824,7 @@ static void test_ecdsa_end_to_end(void) {
     if (testrand_int(3) == 0) {
         int ret1;
         int ret2;
-        unsigned char rnd[32];
+        unsigned char rnd[SECP256K1_SCALAR_BYTES];
         secp256k1_pubkey pubkey2;
         testrand256_test(rnd);
         ret1 = secp256k1_ec_seckey_tweak_mul(CTX, privkey, rnd);
@@ -6873,7 +6873,7 @@ static void test_ecdsa_end_to_end(void) {
     secp256k1_ecdsa_signature_save(&signature[5], &r, &s);
     CHECK(!secp256k1_ecdsa_signature_normalize(CTX, NULL, &signature[5]));
     CHECK(secp256k1_ecdsa_verify(CTX, &signature[5], message, &pubkey) == 1);
-    CHECK(memcmp(&signature[5], &signature[0], 64) == 0);
+    CHECK(memcmp(&signature[5], &signature[0], 2 * SECP256K1_SCALAR_BYTES) == 0);
 
     /* Serialize/parse DER and verify again */
     CHECK(secp256k1_ecdsa_signature_serialize_der(CTX, sig, &siglen, &signature[0]) == 1);
@@ -6883,7 +6883,7 @@ static void test_ecdsa_end_to_end(void) {
     /* Serializing into a buffer of exactly the required size succeeds and
      * yields the same encoding; one byte less fails and reports the size. */
     {
-        unsigned char sig2[74];
+        unsigned char sig2[2 * SECP256K1_SCALAR_BYTES + 10];
         size_t siglen2 = siglen;
         CHECK(secp256k1_ecdsa_signature_serialize_der(CTX, sig2, &siglen2, &signature[0]) == 1);
         CHECK(siglen2 == siglen);
@@ -6893,7 +6893,7 @@ static void test_ecdsa_end_to_end(void) {
         CHECK(siglen2 == siglen);
     }
     /* Serialize/destroy/parse DER and verify again. */
-    siglen = 74;
+    siglen = 2 * SECP256K1_SCALAR_BYTES + 10;
     CHECK(secp256k1_ecdsa_signature_serialize_der(CTX, sig, &siglen, &signature[0]) == 1);
     sig[testrand_int(siglen)] += 1 + testrand_int(255);
     CHECK(secp256k1_ecdsa_signature_parse_der(CTX, &signature[0], sig, siglen) == 0 ||
@@ -6903,11 +6903,11 @@ static void test_ecdsa_end_to_end(void) {
 static void test_random_pubkeys(void) {
     secp256k1_ge elem;
     secp256k1_ge elem2;
-    unsigned char in[65];
+    unsigned char in[2 * SECP256K1_FE_BYTES + 1];
     int res;
     /* Generate some random pubkeys with the two supported serialization sizes. */
-    size_t len = testrand_bits(1) == 0 ? 65 : 33;
-    if (len == 65) {
+    size_t len = testrand_bits(1) == 0 ? 2 * SECP256K1_FE_BYTES + 1 : SECP256K1_FE_BYTES + 1;
+    if (len == 2 * SECP256K1_FE_BYTES + 1) {
       in[0] = testrand_bits(1) ? 4 : (testrand_bits(1) ? 6 : 7);
     } else {
       in[0] = testrand_bits(1) ? 2 : 3;
@@ -6916,16 +6916,16 @@ static void test_random_pubkeys(void) {
         in[0] = testrand_bits(8);
     }
     testrand256(&in[1]);
-    if (len == 65) {
-        testrand256(&in[33]);
+    if (len == 2 * SECP256K1_FE_BYTES + 1) {
+        testrand256(&in[SECP256K1_FE_BYTES + 1]);
     }
-    res = (len == 33) ? secp256k1_ge_parse33(&elem, in) : secp256k1_ge_parse_with_hybrid65(&elem, in);
+    res = (len == SECP256K1_FE_BYTES + 1) ? secp256k1_ge_parse33(&elem, in) : secp256k1_ge_parse_with_hybrid65(&elem, in);
     if (res) {
-        unsigned char out[65];
+        unsigned char out[2 * SECP256K1_FE_BYTES + 1];
         unsigned char firstb;
         firstb = in[0];
         /* If the pubkey can be parsed, it should round-trip... */
-        if (len == 33) {
+        if (len == SECP256K1_FE_BYTES + 1) {
             secp256k1_ge_serialize33(&elem, out);
         } else {
             secp256k1_ge_serialize65(&elem, out);
@@ -6952,7 +6952,7 @@ static void test_random_pubkeys(void) {
         if (res) {
             CHECK(secp256k1_ge_eq_var(&elem, &elem2));
             secp256k1_ge_serialize65(&elem, out);
-            CHECK(memcmp(&in[1], &out[1], 64) == 0);
+            CHECK(memcmp(&in[1], &out[1], 2 * SECP256K1_FE_BYTES) == 0);
         }
     }
 }
@@ -7172,26 +7172,26 @@ static void run_ecdsa_end_to_end(void) {
 }
 
 static int test_ecdsa_der_parse(const unsigned char *sig, size_t siglen, int certainly_der, int certainly_not_der) {
-    static const unsigned char zeroes[32] = {0};
+    static const unsigned char zeroes[SECP256K1_SCALAR_BYTES] = {0};
 
     int ret = 0;
 
     secp256k1_ecdsa_signature sig_der;
     unsigned char roundtrip_der[2048];
-    unsigned char compact_der[64];
+    unsigned char compact_der[2 * SECP256K1_SCALAR_BYTES];
     size_t len_der = 2048;
     int parsed_der = 0, valid_der = 0, roundtrips_der = 0;
 
     secp256k1_ecdsa_signature sig_der_lax;
     unsigned char roundtrip_der_lax[2048];
-    unsigned char compact_der_lax[64];
+    unsigned char compact_der_lax[2 * SECP256K1_SCALAR_BYTES];
     size_t len_der_lax = 2048;
     int parsed_der_lax = 0, valid_der_lax = 0, roundtrips_der_lax = 0;
 
     parsed_der = secp256k1_ecdsa_signature_parse_der(CTX, &sig_der, sig, siglen);
     if (parsed_der) {
         ret |= (!secp256k1_ecdsa_signature_serialize_compact(CTX, compact_der, &sig_der)) << 0;
-        valid_der = (memcmp(compact_der, zeroes, 32) != 0) && (memcmp(compact_der + 32, zeroes, 32) != 0);
+        valid_der = (memcmp(compact_der, zeroes, SECP256K1_SCALAR_BYTES) != 0) && (memcmp(compact_der + SECP256K1_SCALAR_BYTES, zeroes, SECP256K1_SCALAR_BYTES) != 0);
     }
     if (valid_der) {
         ret |= (!secp256k1_ecdsa_signature_serialize_der(CTX, roundtrip_der, &len_der, &sig_der)) << 1;
@@ -7201,7 +7201,7 @@ static int test_ecdsa_der_parse(const unsigned char *sig, size_t siglen, int cer
     parsed_der_lax = ecdsa_signature_parse_der_lax(CTX, &sig_der_lax, sig, siglen);
     if (parsed_der_lax) {
         ret |= (!secp256k1_ecdsa_signature_serialize_compact(CTX, compact_der_lax, &sig_der_lax)) << 10;
-        valid_der_lax = (memcmp(compact_der_lax, zeroes, 32) != 0) && (memcmp(compact_der_lax + 32, zeroes, 32) != 0);
+        valid_der_lax = (memcmp(compact_der_lax, zeroes, SECP256K1_SCALAR_BYTES) != 0) && (memcmp(compact_der_lax + SECP256K1_SCALAR_BYTES, zeroes, SECP256K1_SCALAR_BYTES) != 0);
     }
     if (valid_der_lax) {
         ret |= (!secp256k1_ecdsa_signature_serialize_der(CTX, roundtrip_der_lax, &len_der_lax, &sig_der_lax)) << 11;
@@ -7287,10 +7287,10 @@ static void random_ber_signature(unsigned char *sig, size_t *len, int* certainly
         /* We generate two classes of numbers: nlow==1 "low" ones (up to 32 bytes), nlow==0 "high" ones (32 bytes with 129 top bits set, or larger than 32 bytes) */
         nlow[n] = der ? 1 : (testrand_bits(3) != 0);
         /* The length of the number in bytes (the first byte of which will always be nonzero) */
-        nlen[n] = nlow[n] ? testrand_int(33) : 32 + testrand_int(200) * testrand_bits(3) / 8;
-        CHECK(nlen[n] <= 232);
+        nlen[n] = nlow[n] ? testrand_int(SECP256K1_SCALAR_BYTES + 1) : SECP256K1_SCALAR_BYTES + testrand_int(200) * testrand_bits(3) / 8;
+        CHECK(nlen[n] <= SECP256K1_SCALAR_BYTES + 200);
         /* The top bit of the number. */
-        nhbit[n] = (nlow[n] == 0 && nlen[n] == 32) ? 1 : (nlen[n] == 0 ? 0 : testrand_bits(1));
+        nhbit[n] = (nlow[n] == 0 && nlen[n] == SECP256K1_SCALAR_BYTES) ? 1 : (nlen[n] == 0 ? 0 : testrand_bits(1));
         /* The top byte of the number (after the potential hardcoded 16 0xFF characters for "high" 32 bytes numbers) */
         nhbyte[n] = nlen[n] == 0 ? 0 : (nhbit[n] ? 128 + testrand_bits(7) : 1 + testrand_int(127));
         /* The number of zero bytes in front of the number (which is 0 or 1 in case of DER, otherwise we extend up to 300 bytes) */
@@ -7377,13 +7377,13 @@ static void random_ber_signature(unsigned char *sig, size_t *len, int* certainly
             sig[(*len)++] = 0x00;
             nzlen[n]--;
         }
-        if (nlen[n] == 32 && !nlow[n]) {
+        if (nlen[n] == SECP256K1_SCALAR_BYTES && !nlow[n]) {
             /* Special extra 16 0xFF bytes in "high" 32-byte numbers */
             int i;
-            for (i = 0; i < 16; i++) {
+            for (i = 0; i < SECP256K1_SCALAR_BYTES / 2; i++) {
                 sig[(*len)++] = 0xFF;
             }
-            nlen[n] -= 16;
+            nlen[n] -= SECP256K1_SCALAR_BYTES / 2;
         }
         /* Write first byte of number */
         if (nlen[n] > 0) {
@@ -7485,12 +7485,12 @@ static size_t der_padded_integer(unsigned char *buf) {
 
 /* Checks that sig holds the values encoded by der_long_form_body. */
 static void der_long_form_check(const secp256k1_ecdsa_signature *sig) {
-    static const unsigned char zeroes[62] = {0};
-    unsigned char compact[64];
+    static const unsigned char zeroes[2 * SECP256K1_SCALAR_BYTES - 2] = {0};
+    unsigned char compact[2 * SECP256K1_SCALAR_BYTES];
     CHECK(secp256k1_ecdsa_signature_serialize_compact(CTX, compact, sig) == 1);
-    CHECK(memcmp(compact, zeroes, 62) == 0);
-    CHECK(compact[62] == 0x01);
-    CHECK(compact[63] == 0x23);
+    CHECK(memcmp(compact, zeroes, 2 * SECP256K1_SCALAR_BYTES - 2) == 0);
+    CHECK(compact[2 * SECP256K1_SCALAR_BYTES - 2] == 0x01);
+    CHECK(compact[2 * SECP256K1_SCALAR_BYTES - 1] == 0x23);
 }
 
 /* Tests the long form length encoding (X.690-0207 8.1.3.5).
@@ -7760,7 +7760,7 @@ static void run_ecdsa_edge_cases(void) {
     {
         secp256k1_pubkey pubkey;
         size_t siglen;
-        unsigned char signature[72];
+        unsigned char signature[2 * SECP256K1_SCALAR_BYTES + 8];
         static const unsigned char nonce[32] = {
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -7787,7 +7787,7 @@ static void run_ecdsa_edge_cases(void) {
         };
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, precomputed_nonce_function, nonce) == 0);
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, precomputed_nonce_function, nonce2) == 0);
-        msg[31] = 0xaa;
+        msg[SECP256K1_SCALAR_BYTES - 1] = 0xaa;
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, precomputed_nonce_function, nonce) == 1);
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_sign(CTX, NULL, msg, key, precomputed_nonce_function, nonce2));
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_sign(CTX, &sig, NULL, key, precomputed_nonce_function, nonce2));
@@ -7801,7 +7801,7 @@ static void run_ecdsa_edge_cases(void) {
         CHECK_ILLEGAL(CTX, secp256k1_ec_pubkey_create(CTX, &pubkey, NULL));
         /* That pubkeyload fails via an ARGCHECK is a little odd but makes sense because pubkeys are an opaque data type. */
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_verify(CTX, &sig, msg, &pubkey));
-        siglen = 72;
+        siglen = 2 * SECP256K1_SCALAR_BYTES + 8;
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_signature_serialize_der(CTX, NULL, &siglen, &sig));
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_signature_serialize_der(CTX, signature, NULL, &sig));
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_signature_serialize_der(CTX, signature, &siglen, NULL));
@@ -7819,17 +7819,17 @@ static void run_ecdsa_edge_cases(void) {
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_signature_parse_compact(CTX, NULL, signature));
         CHECK_ILLEGAL(CTX, secp256k1_ecdsa_signature_parse_compact(CTX, &sig, NULL));
         CHECK(secp256k1_ecdsa_signature_parse_compact(CTX, &sig, signature) == 1);
-        memset(signature, 255, 64);
+        memset(signature, 255, 2 * SECP256K1_SCALAR_BYTES);
         CHECK(secp256k1_ecdsa_signature_parse_compact(CTX, &sig, signature) == 0);
         /* Only R overflows */
-        memcpy(signature, secp256k1_group_order_bytes, 32);
-        memset(signature + 32, 0, 32);
-        signature[63] = 1;
+        memcpy(signature, secp256k1_group_order_bytes, SECP256K1_SCALAR_BYTES);
+        memset(signature + SECP256K1_SCALAR_BYTES, 0, SECP256K1_SCALAR_BYTES);
+        signature[2 * SECP256K1_SCALAR_BYTES - 1] = 1;
         CHECK(secp256k1_ecdsa_signature_parse_compact(CTX, &sig, signature) == 0);
         /* Only S overflows */
-        memset(signature, 0, 32);
-        signature[31] = 1;
-        memcpy(signature + 32, secp256k1_group_order_bytes, 32);
+        memset(signature, 0, SECP256K1_SCALAR_BYTES);
+        signature[SECP256K1_SCALAR_BYTES - 1] = 1;
+        memcpy(signature + SECP256K1_SCALAR_BYTES, secp256k1_group_order_bytes, SECP256K1_SCALAR_BYTES);
         CHECK(secp256k1_ecdsa_signature_parse_compact(CTX, &sig, signature) == 0);
     }
 
@@ -7837,24 +7837,24 @@ static void run_ecdsa_edge_cases(void) {
     for (t = 0; t < 2; t++) {
         static const unsigned char zero[32] = {0x00};
         int i;
-        unsigned char key[32];
-        unsigned char msg[32];
+        unsigned char key[SECP256K1_SCALAR_BYTES];
+        unsigned char msg[SECP256K1_SCALAR_BYTES];
         secp256k1_ecdsa_signature sig2;
         secp256k1_scalar sr[512], ss;
         const unsigned char *extra;
         extra = t == 0 ? NULL : zero;
-        memset(msg, 0, 32);
-        msg[31] = 1;
+        memset(msg, 0, SECP256K1_SCALAR_BYTES);
+        msg[SECP256K1_SCALAR_BYTES - 1] = 1;
         /* High key results in signature failure. */
-        memset(key, 0xFF, 32);
+        memset(key, 0xFF, SECP256K1_SCALAR_BYTES);
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, NULL, extra) == 0);
         CHECK(is_empty_signature(&sig));
         /* Zero key results in signature failure. */
-        memset(key, 0, 32);
+        memset(key, 0, SECP256K1_SCALAR_BYTES);
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, NULL, extra) == 0);
         CHECK(is_empty_signature(&sig));
         /* Nonce function failure results in signature failure. */
-        key[31] = 1;
+        key[SECP256K1_SCALAR_BYTES - 1] = 1;
         CHECK(secp256k1_ecdsa_sign(CTX, &sig, msg, key, nonce_function_test_fail, extra) == 0);
         CHECK(is_empty_signature(&sig));
         /* The retry loop successfully makes its way to the first good value. */
@@ -7879,7 +7879,7 @@ static void run_ecdsa_edge_cases(void) {
             }
         }
         msg[0] = 0;
-        msg[31] = 2;
+        msg[SECP256K1_SCALAR_BYTES - 1] = 2;
         /* The default nonce function changes output with different keys. */
         for(i = 256; i < 512; i++) {
             int j;
@@ -7896,29 +7896,29 @@ static void run_ecdsa_edge_cases(void) {
 
     {
         /* Check that optional nonce arguments do not have equivalent effect. */
-        const unsigned char zeros[32] = {0};
-        unsigned char nonce[32];
-        unsigned char nonce2[32];
-        unsigned char nonce3[32];
-        unsigned char nonce4[32];
-        SECP256K1_CHECKMEM_UNDEFINE(nonce,32);
-        SECP256K1_CHECKMEM_UNDEFINE(nonce2,32);
-        SECP256K1_CHECKMEM_UNDEFINE(nonce3,32);
-        SECP256K1_CHECKMEM_UNDEFINE(nonce4,32);
+        const unsigned char zeros[SECP256K1_SCALAR_BYTES] = {0};
+        unsigned char nonce[SECP256K1_SCALAR_BYTES];
+        unsigned char nonce2[SECP256K1_SCALAR_BYTES];
+        unsigned char nonce3[SECP256K1_SCALAR_BYTES];
+        unsigned char nonce4[SECP256K1_SCALAR_BYTES];
+        SECP256K1_CHECKMEM_UNDEFINE(nonce,SECP256K1_SCALAR_BYTES);
+        SECP256K1_CHECKMEM_UNDEFINE(nonce2,SECP256K1_SCALAR_BYTES);
+        SECP256K1_CHECKMEM_UNDEFINE(nonce3,SECP256K1_SCALAR_BYTES);
+        SECP256K1_CHECKMEM_UNDEFINE(nonce4,SECP256K1_SCALAR_BYTES);
         CHECK(nonce_function_rfc6979(nonce, zeros, zeros, NULL, NULL, 0) == 1);
-        SECP256K1_CHECKMEM_CHECK(nonce,32);
+        SECP256K1_CHECKMEM_CHECK(nonce,SECP256K1_SCALAR_BYTES);
         CHECK(nonce_function_rfc6979(nonce2, zeros, zeros, zeros, NULL, 0) == 1);
-        SECP256K1_CHECKMEM_CHECK(nonce2,32);
+        SECP256K1_CHECKMEM_CHECK(nonce2,SECP256K1_SCALAR_BYTES);
         CHECK(nonce_function_rfc6979(nonce3, zeros, zeros, NULL, (void *)zeros, 0) == 1);
-        SECP256K1_CHECKMEM_CHECK(nonce3,32);
+        SECP256K1_CHECKMEM_CHECK(nonce3,SECP256K1_SCALAR_BYTES);
         CHECK(nonce_function_rfc6979(nonce4, zeros, zeros, zeros, (void *)zeros, 0) == 1);
-        SECP256K1_CHECKMEM_CHECK(nonce4,32);
-        CHECK(memcmp(nonce, nonce2, 32) != 0);
-        CHECK(memcmp(nonce, nonce3, 32) != 0);
-        CHECK(memcmp(nonce, nonce4, 32) != 0);
-        CHECK(memcmp(nonce2, nonce3, 32) != 0);
-        CHECK(memcmp(nonce2, nonce4, 32) != 0);
-        CHECK(memcmp(nonce3, nonce4, 32) != 0);
+        SECP256K1_CHECKMEM_CHECK(nonce4,SECP256K1_SCALAR_BYTES);
+        CHECK(memcmp(nonce, nonce2, SECP256K1_SCALAR_BYTES) != 0);
+        CHECK(memcmp(nonce, nonce3, SECP256K1_SCALAR_BYTES) != 0);
+        CHECK(memcmp(nonce, nonce4, SECP256K1_SCALAR_BYTES) != 0);
+        CHECK(memcmp(nonce2, nonce3, SECP256K1_SCALAR_BYTES) != 0);
+        CHECK(memcmp(nonce2, nonce4, SECP256K1_SCALAR_BYTES) != 0);
+        CHECK(memcmp(nonce3, nonce4, SECP256K1_SCALAR_BYTES) != 0);
     }
 
 
