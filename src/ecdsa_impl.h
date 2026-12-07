@@ -176,6 +176,28 @@ static int secp256k1_ecdsa_sig_serialize(unsigned char *sig, size_t *size, const
     secp256k1_scalar_get_b32(&s[1], as);
     while (lenR > 1 && rp[0] == 0 && rp[1] < 0x80) { lenR--; rp++; }
     while (lenS > 1 && sp[0] == 0 && sp[1] < 0x80) { lenS--; sp++; }
+#if SECP256K1_CURVE_BITS == 512
+    /* The two integers of this curve can take 128 bytes or more. The length of
+     * the sequence then has the long form with one length byte (X.690-0207
+     * 8.1.3.5). It is 134 at most. */
+    if (4 + lenS + lenR >= 0x80) {
+        if (*size < 7 + lenS + lenR) {
+            *size = 7 + lenS + lenR;
+            return 0;
+        }
+        *size = 7 + lenS + lenR;
+        sig[0] = 0x30;
+        sig[1] = 0x81;
+        sig[2] = 4 + lenS + lenR;
+        sig[3] = 0x02;
+        sig[4] = lenR;
+        memcpy(sig+5, rp, lenR);
+        sig[5+lenR] = 0x02;
+        sig[6+lenR] = lenS;
+        memcpy(sig+lenR+7, sp, lenS);
+        return 1;
+    }
+#endif
     if (*size < 6+lenS+lenR) {
         *size = 6 + lenS + lenR;
         return 0;
