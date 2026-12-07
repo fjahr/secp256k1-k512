@@ -32,7 +32,8 @@
 #  define WINDOW_A 5
 #endif
 
-#define WNAF_BITS 128
+/* The length in bits of each half of a split scalar, which is 128 for secp256k1. */
+#define WNAF_BITS (SECP256K1_CURVE_BITS / 2)
 #define WNAF_SIZE_BITS(bits, w) CEIL_DIV(bits, w)
 #define WNAF_SIZE(w) WNAF_SIZE_BITS(WNAF_BITS, w)
 
@@ -158,7 +159,7 @@ static int secp256k1_ecmult_wnaf(int *wnaf, int len, const secp256k1_scalar *a, 
     int carry = 0;
 
     VERIFY_CHECK(wnaf != NULL);
-    VERIFY_CHECK(0 <= len && len <= 256);
+    VERIFY_CHECK(0 <= len && len <= SECP256K1_CURVE_BITS);
     VERIFY_CHECK(a != NULL);
     VERIFY_CHECK(2 <= w && w <= 31);
 
@@ -167,7 +168,7 @@ static int secp256k1_ecmult_wnaf(int *wnaf, int len, const secp256k1_scalar *a, 
     }
 
     s = *a;
-    if (secp256k1_scalar_get_bits_limb32(&s, 255, 1)) {
+    if (secp256k1_scalar_get_bits_limb32(&s, SECP256K1_CURVE_BITS - 1, 1)) {
         secp256k1_scalar_negate(&s, &s);
         sign = -1;
     }
@@ -202,7 +203,7 @@ static int secp256k1_ecmult_wnaf(int *wnaf, int len, const secp256k1_scalar *a, 
 
         VERIFY_CHECK(carry == 0);
 
-        while (verify_bit < 256) {
+        while (verify_bit < SECP256K1_CURVE_BITS) {
             VERIFY_CHECK(secp256k1_scalar_get_bits_limb32(&s, verify_bit, 1) == 0);
             verify_bit++;
         }
@@ -213,7 +214,7 @@ static int secp256k1_ecmult_wnaf(int *wnaf, int len, const secp256k1_scalar *a, 
 
 /* Same as secp256k1_ecmult_wnaf, but stores to int8_t array. Requires w <= 8. */
 static int secp256k1_ecmult_wnaf_small(int8_t *wnaf, int len, const secp256k1_scalar *a, int w) {
-    int wnaf_tmp[256];
+    int wnaf_tmp[SECP256K1_CURVE_BITS];
     int ret, i;
 
     VERIFY_CHECK(2 <= w && w <= 8);
@@ -227,8 +228,8 @@ static int secp256k1_ecmult_wnaf_small(int8_t *wnaf, int len, const secp256k1_sc
 }
 
 struct secp256k1_strauss_point_state {
-    int8_t wnaf_na_1[129];
-    int8_t wnaf_na_lam[129];
+    int8_t wnaf_na_1[WNAF_BITS + 1];
+    int8_t wnaf_na_lam[WNAF_BITS + 1];
     int bits_na_1;
     int bits_na_lam;
 };
@@ -245,9 +246,9 @@ static void secp256k1_ecmult_strauss_wnaf(const struct secp256k1_strauss_state *
     secp256k1_fe Z;
     /* Split G factors. */
     secp256k1_scalar ng_1, ng_128;
-    int wnaf_ng_1[129];
+    int wnaf_ng_1[WNAF_BITS + 1];
     int bits_ng_1 = 0;
-    int wnaf_ng_128[129];
+    int wnaf_ng_128[WNAF_BITS + 1];
     int bits_ng_128 = 0;
     int i;
     int bits = 0;
@@ -265,10 +266,10 @@ static void secp256k1_ecmult_strauss_wnaf(const struct secp256k1_strauss_state *
         secp256k1_scalar_split_lambda(&na_1, &na_lam, &na[np]);
 
         /* build wnaf representation for na_1 and na_lam. */
-        state->ps[no].bits_na_1   = secp256k1_ecmult_wnaf_small(state->ps[no].wnaf_na_1,   129, &na_1,   WINDOW_A);
-        state->ps[no].bits_na_lam = secp256k1_ecmult_wnaf_small(state->ps[no].wnaf_na_lam, 129, &na_lam, WINDOW_A);
-        VERIFY_CHECK(state->ps[no].bits_na_1 <= 129);
-        VERIFY_CHECK(state->ps[no].bits_na_lam <= 129);
+        state->ps[no].bits_na_1   = secp256k1_ecmult_wnaf_small(state->ps[no].wnaf_na_1,   WNAF_BITS + 1, &na_1,   WINDOW_A);
+        state->ps[no].bits_na_lam = secp256k1_ecmult_wnaf_small(state->ps[no].wnaf_na_lam, WNAF_BITS + 1, &na_lam, WINDOW_A);
+        VERIFY_CHECK(state->ps[no].bits_na_1 <= WNAF_BITS + 1);
+        VERIFY_CHECK(state->ps[no].bits_na_lam <= WNAF_BITS + 1);
         if (state->ps[no].bits_na_1 > bits) {
             bits = state->ps[no].bits_na_1;
         }
@@ -313,8 +314,8 @@ static void secp256k1_ecmult_strauss_wnaf(const struct secp256k1_strauss_state *
         secp256k1_scalar_split_128(&ng_1, &ng_128, ng);
 
         /* Build wnaf representation for ng_1 and ng_128 */
-        bits_ng_1   = secp256k1_ecmult_wnaf(wnaf_ng_1,   129, &ng_1,   WINDOW_G);
-        bits_ng_128 = secp256k1_ecmult_wnaf(wnaf_ng_128, 129, &ng_128, WINDOW_G);
+        bits_ng_1   = secp256k1_ecmult_wnaf(wnaf_ng_1,   WNAF_BITS + 1, &ng_1,   WINDOW_G);
+        bits_ng_128 = secp256k1_ecmult_wnaf(wnaf_ng_128, WNAF_BITS + 1, &ng_128, WINDOW_G);
         if (bits_ng_1 > bits) {
             bits = bits_ng_1;
         }

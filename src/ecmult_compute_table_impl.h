@@ -40,7 +40,7 @@ static void secp256k1_ecmult_compute_two_tables(secp256k1_ge_storage* table, sec
 
     secp256k1_gej_set_ge(&gj, gen);
     secp256k1_ecmult_compute_table(table, window_g, &gj);
-    for (i = 0; i < 128; ++i) {
+    for (i = 0; i < SECP256K1_CURVE_BITS / 2; ++i) {
         secp256k1_gej_double_var(&gj, &gj, NULL);
     }
     secp256k1_ecmult_compute_table(table_128, window_g, &gj);
