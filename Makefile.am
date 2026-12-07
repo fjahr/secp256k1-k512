@@ -366,6 +366,7 @@ EXTRA_DIST += doc/ellswift.md doc/musig.md
 EXTRA_DIST += doc/secp256k1-k512.md
 EXTRA_DIST += examples/EXAMPLES_COPYING
 EXTRA_DIST += sage/gen_exhaustive_groups.sage
+EXTRA_DIST += sage/gen_exhaustive_groups_k512.sage
 EXTRA_DIST += sage/gen_split_lambda_constants.sage
 EXTRA_DIST += sage/group_prover.sage
 EXTRA_DIST += sage/prove_group_implementations.sage
