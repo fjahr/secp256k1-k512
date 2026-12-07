@@ -2480,7 +2480,7 @@ static void test_scalar_check_overflow(void) {
         int overflow = 0;
         unsigned char b32[SECP256K1_SCALAR_BYTES];
 
-        testrand256(b32);
+        testrand_bytes(b32, sizeof(b32));
 
         /* Force top bits to be 0xFF sometimes to ensure we hit overflows */
         if (i % 2 == 0) {
@@ -3867,7 +3867,7 @@ static void run_inverse_tests(void)
     /* test 128*count random inputs; half with testrand256_test, half with testrand256 */
     for (testrand = 0; testrand <= 1; ++testrand) {
         for (i = 0; i < 64 * COUNT; ++i) {
-            (testrand ? testrand256_test : testrand256)(b32);
+            (testrand ? testrand_bytes_test : testrand_bytes)(b32, sizeof(b32));
             secp256k1_scalar_set_b32(&x_scalar, b32, NULL);
             secp256k1_fe_set_b32_mod(&x_fe, b32);
             for (var = 0; var <= 1; ++var) {
@@ -6809,7 +6809,7 @@ static void test_ecdsa_end_to_end(void) {
         int ret2;
         unsigned char rnd[SECP256K1_SCALAR_BYTES];
         secp256k1_pubkey pubkey2;
-        testrand256_test(rnd);
+        testrand_bytes_test(rnd, sizeof(rnd));
         ret1 = secp256k1_ec_seckey_tweak_add(CTX, privkey, rnd);
         ret2 = secp256k1_ec_pubkey_tweak_add(CTX, &pubkey, rnd);
         CHECK(ret1 == ret2);
@@ -6826,7 +6826,7 @@ static void test_ecdsa_end_to_end(void) {
         int ret2;
         unsigned char rnd[SECP256K1_SCALAR_BYTES];
         secp256k1_pubkey pubkey2;
-        testrand256_test(rnd);
+        testrand_bytes_test(rnd, sizeof(rnd));
         ret1 = secp256k1_ec_seckey_tweak_mul(CTX, privkey, rnd);
         ret2 = secp256k1_ec_pubkey_tweak_mul(CTX, &pubkey, rnd);
         CHECK(ret1 == ret2);
@@ -6915,9 +6915,9 @@ static void test_random_pubkeys(void) {
     if (testrand_bits(3) == 0) {
         in[0] = testrand_bits(8);
     }
-    testrand256(&in[1]);
+    testrand_bytes(&in[1], SECP256K1_FE_BYTES);
     if (len == 2 * SECP256K1_FE_BYTES + 1) {
-        testrand256(&in[SECP256K1_FE_BYTES + 1]);
+        testrand_bytes(&in[SECP256K1_FE_BYTES + 1], SECP256K1_FE_BYTES);
     }
     res = (len == SECP256K1_FE_BYTES + 1) ? secp256k1_ge_parse33(&elem, in) : secp256k1_ge_parse_with_hybrid65(&elem, in);
     if (res) {
