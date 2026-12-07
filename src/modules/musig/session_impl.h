@@ -280,6 +280,7 @@ static void secp256k1_nonce_function_musig_helper(const secp256k1_hash_ctx *hash
     }
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /* Initializes SHA256 with fixed midstate. This midstate was computed by applying
  * SHA256 to SHA256("MuSig/aux")||SHA256("MuSig/aux"). */
 static void secp256k1_nonce_function_musig_sha256_tagged_aux(secp256k1_sha256 *sha) {
@@ -289,7 +290,9 @@ static void secp256k1_nonce_function_musig_sha256_tagged_aux(secp256k1_sha256 *s
     };
     secp256k1_sha256_initialize_midstate(sha, 64, midstate);
 }
+#endif
 
+#if SECP256K1_CURVE_BITS == 256
 /* Initializes SHA256 with fixed midstate. This midstate was computed by applying
  * SHA256 to SHA256("MuSig/nonce")||SHA256("MuSig/nonce"). */
 static void secp256k1_nonce_function_musig_sha256_tagged(secp256k1_sha256 *sha) {
@@ -299,6 +302,7 @@ static void secp256k1_nonce_function_musig_sha256_tagged(secp256k1_sha256 *sha) 
     };
     secp256k1_sha256_initialize_midstate(sha, 64, midstate);
 }
+#endif
 
 static void secp256k1_nonce_function_musig(const secp256k1_hash_ctx *hash_ctx, secp256k1_scalar *k, const unsigned char *session_secrand, const unsigned char *msg32, const unsigned char *seckey32, const unsigned char *pk33, const unsigned char *agg_pk32, const unsigned char *extra_input32) {
     secp256k1_curvehash sha;
@@ -505,6 +509,7 @@ int secp256k1_musig_nonce_agg(const secp256k1_context* ctx, secp256k1_musig_aggn
     return 1;
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /* Initializes SHA256 with fixed midstate. This midstate was computed by applying
  * SHA256 to SHA256("MuSig/noncecoef")||SHA256("MuSig/noncecoef"). */
 static void secp256k1_musig_compute_noncehash_sha256_tagged(secp256k1_sha256 *sha) {
@@ -514,6 +519,7 @@ static void secp256k1_musig_compute_noncehash_sha256_tagged(secp256k1_sha256 *sh
     };
     secp256k1_sha256_initialize_midstate(sha, 64, midstate);
 }
+#endif
 
 /* tagged_hash(aggnonce[0], aggnonce[1], agg_pk, msg) */
 static void secp256k1_musig_compute_noncehash(const secp256k1_hash_ctx *hash_ctx, unsigned char *noncehash, secp256k1_ge *aggnonce, const unsigned char *agg_pk32, const unsigned char *msg) {

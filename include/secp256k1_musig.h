@@ -16,6 +16,13 @@ extern "C" {
  *  v1.0.0. You can find an example demonstrating the musig module in
  *  examples/musig.c.
  *
+ *  If SECP256K1_CURVE_BITS is 512, the scheme is not BIP 327. It has the same
+ *  structure and tags with SHA512 as hash function, the Schnorr signatures
+ *  that secp256k1_schnorrsig.h describes for that curve, and sizes that grow
+ *  with the curve: 65-byte public keys, 130-byte nonces, and 64 bytes for
+ *  secret keys, messages, randomness and partial signatures. There is no
+ *  specification for it yet and it may change.
+ *
  *  The module also supports BIP 341 ("Taproot") public key tweaking.
  *
  *  It is recommended to read the documentation in this include file carefully.

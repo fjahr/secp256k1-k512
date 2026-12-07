@@ -59,6 +59,7 @@ static int secp256k1_keyagg_cache_load(const secp256k1_context* ctx, secp256k1_k
     return 1;
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /* Initializes SHA256 with fixed midstate. This midstate was computed by applying
  * SHA256 to SHA256("KeyAgg list")||SHA256("KeyAgg list"). */
 static void secp256k1_musig_keyagglist_sha256(secp256k1_sha256 *sha) {
@@ -68,6 +69,7 @@ static void secp256k1_musig_keyagglist_sha256(secp256k1_sha256 *sha) {
     };
     secp256k1_sha256_initialize_midstate(sha, 64, midstate);
 }
+#endif
 
 /* Computes pks_hash = tagged_hash(pk[0], ..., pk[np-1]) */
 static int secp256k1_musig_compute_pks_hash(const secp256k1_context *ctx, unsigned char *pks_hash, const secp256k1_pubkey * const* pks, size_t np) {
@@ -88,6 +90,7 @@ static int secp256k1_musig_compute_pks_hash(const secp256k1_context *ctx, unsign
     return 1;
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /* Initializes SHA256 with fixed midstate. This midstate was computed by applying
  * SHA256 to SHA256("KeyAgg coefficient")||SHA256("KeyAgg coefficient"). */
 static void secp256k1_musig_keyaggcoef_sha256(secp256k1_sha256 *sha) {
@@ -97,6 +100,7 @@ static void secp256k1_musig_keyaggcoef_sha256(secp256k1_sha256 *sha) {
     };
     secp256k1_sha256_initialize_midstate(sha, 64, midstate);
 }
+#endif
 
 /* Compute KeyAgg coefficient which is constant 1 for the second pubkey and
  * otherwise tagged_hash(pks_hash, pk) where pks_hash is the hash of public keys.
