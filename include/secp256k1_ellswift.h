@@ -43,6 +43,13 @@ extern "C" {
  *   so this is possible).
  *
  * For mathematical background about the scheme, see the doc/ellswift.md file.
+ *
+ * If SECP256K1_CURVE_BITS is 512, f is the same function modulo the prime of
+ * that curve, with the square root of -3 that
+ * src/modules/ellswift/main_k512_impl.h gives. An encoding has 128 bytes. The
+ * two hash functions of secp256k1_ellswift_xdh still use SHA256 and write 32
+ * bytes, and the prefix of secp256k1_ellswift_xdh_hash_function_prefix still
+ * has 64 bytes. This variant is not BIP324 and has no specification.
  */
 
 /** A pointer to a function used by secp256k1_ellswift_xdh to hash the shared X

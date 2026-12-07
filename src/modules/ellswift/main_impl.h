@@ -6,15 +6,14 @@
 #ifndef SECP256K1_MODULE_ELLSWIFT_MAIN_H
 #define SECP256K1_MODULE_ELLSWIFT_MAIN_H
 
-#if SECP256K1_CURVE_BITS != 256
-#error "The ellswift module is not implemented for this curve yet"
-#endif
-
 #include "../../../include/secp256k1.h"
 #include "../../../include/secp256k1_ellswift.h"
 #include "../../eckey.h"
 #include "../../hash.h"
 
+#if SECP256K1_CURVE_BITS == 512
+#include "main_k512_impl.h"
+#else
 /** c1 = (sqrt(-3)-1)/2 */
 static const secp256k1_fe secp256k1_ellswift_c1 = SECP256K1_FE_CONST(0x851695d4, 0x9a83f8ef, 0x919bb861, 0x53cbcb16, 0x630fb68a, 0xed0a766a, 0x3ec693d6, 0x8e6afa40);
 /** c2 = (-sqrt(-3)-1)/2 = -(c1+1) */
@@ -23,6 +22,7 @@ static const secp256k1_fe secp256k1_ellswift_c2 = SECP256K1_FE_CONST(0x7ae96a2b,
 static const secp256k1_fe secp256k1_ellswift_c3 = SECP256K1_FE_CONST(0x7ae96a2b, 0x657c0710, 0x6e64479e, 0xac3434e9, 0x9cf04975, 0x12f58995, 0xc1396c28, 0x719501ef);
 /** c4 = (sqrt(-3)+1)/2 = -c2 = c1+1 */
 static const secp256k1_fe secp256k1_ellswift_c4 = SECP256K1_FE_CONST(0x851695d4, 0x9a83f8ef, 0x919bb861, 0x53cbcb16, 0x630fb68a, 0xed0a766a, 0x3ec693d6, 0x8e6afa41);
+#endif
 
 /** Decode ElligatorSwift encoding (u, t) to a fraction xn/xd representing a curve X coordinate. */
 static void secp256k1_ellswift_xswiftec_frac_var(secp256k1_fe *xn, secp256k1_fe *xd, const secp256k1_fe *u, const secp256k1_fe *t) {
@@ -385,6 +385,7 @@ static void secp256k1_ellswift_elligatorswift_var(const secp256k1_context *ctx, 
     }
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /** Set hash state to the BIP340 tagged hash midstate for "secp256k1_ellswift_encode". */
 static void secp256k1_ellswift_sha256_init_encode(secp256k1_sha256* hash) {
     static const uint32_t midstate[8] = {
@@ -393,6 +394,7 @@ static void secp256k1_ellswift_sha256_init_encode(secp256k1_sha256* hash) {
     };
     secp256k1_sha256_initialize_midstate(hash, 64, midstate);
 }
+#endif
 
 int secp256k1_ellswift_encode(const secp256k1_context *ctx, unsigned char *ell64, const secp256k1_pubkey *pubkey, const unsigned char *rnd32) {
     secp256k1_ge p;
@@ -424,6 +426,7 @@ int secp256k1_ellswift_encode(const secp256k1_context *ctx, unsigned char *ell64
     return 0;
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /** Set hash state to the BIP340 tagged hash midstate for "secp256k1_ellswift_create". */
 static void secp256k1_ellswift_sha256_init_create(secp256k1_sha256* hash) {
     static const uint32_t midstate[8] = {
@@ -432,6 +435,7 @@ static void secp256k1_ellswift_sha256_init_create(secp256k1_sha256* hash) {
     };
     secp256k1_sha256_initialize_midstate(hash, 64, midstate);
 }
+#endif
 
 int secp256k1_ellswift_create(const secp256k1_context *ctx, unsigned char *ell64, const unsigned char *seckey32, const unsigned char *auxrnd32) {
     secp256k1_ge p;
