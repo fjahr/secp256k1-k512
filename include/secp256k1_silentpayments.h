@@ -136,7 +136,7 @@ SECP256K1_API SECP256K1_WARN_UNUSED_RESULT int secp256k1_silentpayments_sender_c
  *  `secp256k1_silentpayments_recipient_label_parse`.
  */
 typedef struct secp256k1_silentpayments_label {
-    unsigned char data[68];
+    unsigned char data[2 * (SECP256K1_CURVE_BITS / 8) + 4];
 } secp256k1_silentpayments_label;
 
 /** Parse a Silent Payments label.
@@ -238,7 +238,7 @@ SECP256K1_API SECP256K1_WARN_UNUSED_RESULT int secp256k1_silentpayments_recipien
  *  `secp256k1_silentpayments_recipient_prevouts_summary_create`.
  */
 typedef struct secp256k1_silentpayments_prevouts_summary {
-    unsigned char data[101];
+    unsigned char data[3 * (SECP256K1_CURVE_BITS / 8) + 5];
 } secp256k1_silentpayments_prevouts_summary;
 
 /** Compute Silent Payments prevouts summary from prevout public keys and transaction
@@ -321,7 +321,7 @@ typedef const unsigned char* (*secp256k1_silentpayments_label_lookup)(const unsi
  */
 typedef struct secp256k1_silentpayments_found_output {
     secp256k1_xonly_pubkey output;
-    unsigned char tweak[32];
+    unsigned char tweak[SECP256K1_CURVE_BITS / 8];
     int found_with_label;
     secp256k1_silentpayments_label label;
 } secp256k1_silentpayments_found_output;

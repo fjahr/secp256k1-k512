@@ -68,16 +68,16 @@ static void secp256k1_silentpayments_sha256_init_inputs(secp256k1_sha256* hash) 
 
 /** Callers must ensure that pubkey_sum is not the point at infinity before calling this function. */
 static int secp256k1_silentpayments_calculate_input_hash_scalar(const secp256k1_hash_ctx *hash_ctx, secp256k1_scalar *input_hash_scalar, const unsigned char *outpoint_smallest36, secp256k1_ge *pubkey_sum) {
-    secp256k1_sha256 hash;
-    unsigned char pubkey_sum_ser[33];
-    unsigned char input_hash[32];
+    secp256k1_curvehash hash;
+    unsigned char pubkey_sum_ser[SECP256K1_FE_BYTES + 1];
+    unsigned char input_hash[SECP256K1_SCALAR_BYTES];
     int overflow;
 
     secp256k1_silentpayments_sha256_init_inputs(&hash);
-    secp256k1_sha256_write(hash_ctx, &hash, outpoint_smallest36, 36);
+    secp256k1_curvehash_write(hash_ctx, &hash, outpoint_smallest36, 36);
     secp256k1_ge_serialize33(pubkey_sum, pubkey_sum_ser);
-    secp256k1_sha256_write(hash_ctx, &hash, pubkey_sum_ser, sizeof(pubkey_sum_ser));
-    secp256k1_sha256_finalize(hash_ctx, &hash, input_hash);
+    secp256k1_curvehash_write(hash_ctx, &hash, pubkey_sum_ser, sizeof(pubkey_sum_ser));
+    secp256k1_curvehash_finalize(hash_ctx, &hash, input_hash);
     /* Convert input_hash to a scalar.
      *
      * This can only fail if the output of the hash function is zero or greater than or equal to the curve order, which
@@ -118,17 +118,17 @@ static void secp256k1_silentpayments_sha256_init_sharedsecret(secp256k1_sha256* 
 
 static int secp256k1_silentpayments_create_output_tweak(const secp256k1_context *ctx, secp256k1_scalar *t_k_scalar, const unsigned char *shared_secret33, uint32_t k) {
     const secp256k1_hash_ctx *hash_ctx = &ctx->hash_ctx;
-    secp256k1_sha256 hash;
-    unsigned char hash_ser[32];
+    secp256k1_curvehash hash;
+    unsigned char hash_ser[SECP256K1_SCALAR_BYTES];
     unsigned char k_serialized[4];
     int overflow;
 
     /* Compute hash(shared_secret || ser_32(k))  [sha256 with tag "BIP0352/SharedSecret"] */
     secp256k1_silentpayments_sha256_init_sharedsecret(&hash);
-    secp256k1_sha256_write(hash_ctx, &hash, shared_secret33, 33);
+    secp256k1_curvehash_write(hash_ctx, &hash, shared_secret33, SECP256K1_FE_BYTES + 1);
     secp256k1_write_be32(k_serialized, k);
-    secp256k1_sha256_write(hash_ctx, &hash, k_serialized, sizeof(k_serialized));
-    secp256k1_sha256_finalize(hash_ctx, &hash, hash_ser);
+    secp256k1_curvehash_write(hash_ctx, &hash, k_serialized, sizeof(k_serialized));
+    secp256k1_curvehash_finalize(hash_ctx, &hash, hash_ser);
 
     /* The only thing that the attacker can do with the hashed secret is derive the final pubkeys.
      * On the side of the sender, we assume that will reveal those on the blockchain anyway.
@@ -145,7 +145,7 @@ static int secp256k1_silentpayments_create_output_tweak(const secp256k1_context 
     secp256k1_scalar_set_b32(t_k_scalar, hash_ser, &overflow);
     /* Leaking this value would break indistinguishability of the transaction, so clear it. */
     secp256k1_memclear_explicit(hash_ser, sizeof(hash_ser));
-    secp256k1_sha256_clear(&hash);
+    secp256k1_curvehash_clear(&hash);
     return (!secp256k1_scalar_is_zero(t_k_scalar)) & (!overflow);
 }
 
@@ -200,7 +200,7 @@ int secp256k1_silentpayments_sender_create_outputs(
     uint32_t k;
     secp256k1_scalar seckey_sum_scalar, addend, input_hash_scalar;
     secp256k1_ge prevouts_pubkey_sum_ge;
-    unsigned char shared_secret[33];
+    unsigned char shared_secret[SECP256K1_FE_BYTES + 1];
     secp256k1_pubkey current_scan_pubkey;
     int ret, sum_is_zero;
 
@@ -377,7 +377,7 @@ int secp256k1_silentpayments_recipient_label_serialize(const secp256k1_context* 
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(out33 != NULL);
-    memset(out33, 0, 33);
+    memset(out33, 0, SECP256K1_FE_BYTES + 1);
     ARG_CHECK(label != NULL);
 
     if (!secp256k1_silentpayments_label_load(ctx, &ge, label)) {
@@ -388,7 +388,7 @@ int secp256k1_silentpayments_recipient_label_serialize(const secp256k1_context* 
 }
 
 int secp256k1_silentpayments_recipient_label_create(const secp256k1_context *ctx, secp256k1_silentpayments_label *label, unsigned char *label_tweak32, const unsigned char *scan_key32, uint32_t m) {
-    secp256k1_sha256 hash;
+    secp256k1_curvehash hash;
     unsigned char m_serialized[4];
     secp256k1_ge label_ge;
     secp256k1_scalar label_tweak_scalar;
@@ -407,19 +407,19 @@ int secp256k1_silentpayments_recipient_label_create(const secp256k1_context *ctx
 
     /* Compute hash(ser_256(b_scan) || ser_32(m))  [sha256 with tag "BIP0352/Label"] */
     secp256k1_silentpayments_sha256_init_label(&hash);
-    secp256k1_sha256_write(&ctx->hash_ctx, &hash, scan_key32, 32);
+    secp256k1_curvehash_write(&ctx->hash_ctx, &hash, scan_key32, SECP256K1_SCALAR_BYTES);
     secp256k1_write_be32(m_serialized, m);
-    secp256k1_sha256_write(&ctx->hash_ctx, &hash, m_serialized, sizeof(m_serialized));
-    secp256k1_sha256_finalize(&ctx->hash_ctx, &hash, label_tweak32);
+    secp256k1_curvehash_write(&ctx->hash_ctx, &hash, m_serialized, sizeof(m_serialized));
+    secp256k1_curvehash_finalize(&ctx->hash_ctx, &hash, label_tweak32);
 
     ret &= secp256k1_ec_pubkey_create_helper(&ctx->ecmult_gen_ctx, &label_tweak_scalar, &label_ge, label_tweak32);
     secp256k1_silentpayments_label_save(label, &label_ge);
     secp256k1_memczero(label, sizeof(*label), !ret);
-    secp256k1_memczero(label_tweak32, 32, !ret);
+    secp256k1_memczero(label_tweak32, SECP256K1_SCALAR_BYTES, !ret);
 
     secp256k1_scalar_clear(&label_tweak_scalar);
     secp256k1_memclear_explicit(m_serialized, sizeof(m_serialized));
-    secp256k1_sha256_clear(&hash);
+    secp256k1_curvehash_clear(&hash);
 
     return ret;
 }
@@ -551,7 +551,7 @@ int secp256k1_silentpayments_recipient_prevouts_summary_create(
     memcpy(&prevouts_summary->data[0], secp256k1_silentpayments_prevouts_summary_magic, 4);
     prevouts_summary->data[4] = 0;
     secp256k1_ge_to_bytes(&prevouts_summary->data[5], &prevouts_pubkey_sum_ge);
-    secp256k1_scalar_get_b32(&prevouts_summary->data[5 + 64], &input_hash_scalar);
+    secp256k1_scalar_get_b32(&prevouts_summary->data[5 + 2 * SECP256K1_FE_BYTES], &input_hash_scalar);
     return 1;
 }
 
@@ -575,7 +575,7 @@ static int secp256k1_silentpayments_check_label_batch(
     const void *label_context
 ) {
     secp256k1_ge label_candidates_ge[2 * LABEL_BATCH_SIZE];
-    unsigned char label33[33];
+    unsigned char label33[SECP256K1_FE_BYTES + 1];
     size_t i;
 
     *label_tweak = NULL;
@@ -608,7 +608,7 @@ int secp256k1_silentpayments_recipient_scan_outputs(
 ) {
     secp256k1_scalar scan_key_scalar;
     secp256k1_ge unlabeled_spend_pubkey_ge, prevouts_pubkey_sum_ge, tx_output_ge;
-    unsigned char shared_secret[33];
+    unsigned char shared_secret[SECP256K1_FE_BYTES + 1];
     uint32_t k, k_max;
     size_t i;
     int found_idx, combined, valid_scan_key, ret;
@@ -653,7 +653,7 @@ int secp256k1_silentpayments_recipient_scan_outputs(
      * the following branch is always taken. "combined" can also be 1 once we add light client support. */
     if (!combined) {
         secp256k1_scalar input_hash_scalar;
-        secp256k1_scalar_set_b32(&input_hash_scalar, &prevouts_summary->data[5 + 64], NULL);
+        secp256k1_scalar_set_b32(&input_hash_scalar, &prevouts_summary->data[5 + 2 * SECP256K1_FE_BYTES], NULL);
         secp256k1_scalar_mul(&scan_key_scalar, &scan_key_scalar, &input_hash_scalar);
     }
     ret = secp256k1_pubkey_load(ctx, &unlabeled_spend_pubkey_ge, unlabeled_spend_pubkey);
