@@ -7,10 +7,6 @@
 #ifndef SECP256K1_MODULE_ECDH_MAIN_H
 #define SECP256K1_MODULE_ECDH_MAIN_H
 
-#if SECP256K1_CURVE_BITS != 256
-#error "The ecdh module is not implemented for this curve yet"
-#endif
-
 #include "../../../include/secp256k1_ecdh.h"
 #include "../../ecmult_const_impl.h"
 

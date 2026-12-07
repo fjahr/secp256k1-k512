@@ -26,11 +26,13 @@ typedef int (*secp256k1_ecdh_hash_function)(
 );
 
 /** An implementation of SHA256 hash function that applies to compressed public key.
- * Populates the output parameter with 32 bytes. */
+ * Populates the output parameter with 32 bytes. This holds for every value of
+ * SECP256K1_CURVE_BITS, because the output is a SHA256 hash. */
 SECP256K1_API const secp256k1_ecdh_hash_function secp256k1_ecdh_hash_function_sha256;
 
 /** A default ECDH hash function (currently equal to secp256k1_ecdh_hash_function_sha256).
- * Populates the output parameter with 32 bytes. */
+ * Populates the output parameter with 32 bytes for every value of
+ * SECP256K1_CURVE_BITS. */
 SECP256K1_API const secp256k1_ecdh_hash_function secp256k1_ecdh_hash_function_default;
 
 /** Compute an EC Diffie-Hellman secret in constant time
@@ -43,7 +45,8 @@ SECP256K1_API const secp256k1_ecdh_hash_function secp256k1_ecdh_hash_function_de
  *           seckey:     a 32-byte scalar with which to multiply the point.
  *           hashfp:     pointer to a hash function. If NULL,
  *                       secp256k1_ecdh_hash_function_sha256 is used
- *                       (in which case, 32 bytes will be written to output).
+ *                       (in which case, 32 bytes will be written to output
+ *                       for every value of SECP256K1_CURVE_BITS).
  *           data:       arbitrary data pointer that is passed through to hashfp
  *                       (can be NULL for secp256k1_ecdh_hash_function_sha256).
  */

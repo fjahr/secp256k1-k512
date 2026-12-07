@@ -218,6 +218,9 @@ static const struct tf_test_entry tests_ecdh[] = {
 #if SECP256K1_CURVE_BITS == 256
     CASE1(test_ecdh_wycheproof),
 #endif
+#if SECP256K1_CURVE_BITS == 512
+    CASE1(test_ecdh_k512_known_answers),
+#endif
     CASE1(test_ecdh_ctx_sha256),
 };
 
