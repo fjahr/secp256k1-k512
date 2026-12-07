@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or https://www.opensource.org/licenses/mit-license.php.
-"""Generate test vectors for field and scalar arithmetic.
+"""Generate test vectors for field, scalar and group arithmetic.
 
 All expected values are computed with Python integers, so they do not depend
 on the C code in any way. The output is deterministic.
@@ -18,6 +18,10 @@ CURVES = {
         "p": 2**256 - 2**32 - 977,
         "n": 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141,
         "lambda": 0x5363AD4CC05C30E0A5261C028812645A122E22EA20816678DF02967C1B23BD72,
+        "beta": 0x7AE96A2B657C07106E64479EAC3434E99CF0497512F58995C1396C28719501EE,
+        "b": 7,
+        "g": (0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798,
+              0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8),
     },
     512: {
         "p": 2**512 - 314258493,
@@ -25,6 +29,11 @@ CURVES = {
                  "DD2794CDFCF7475FFFE2F922D0C8587E7602D68AA9A8C11986D52C874FA9B077", 16),
         "lambda": int("7CFF05120594F77DEDDFD9793D9CD4A313B88E2A274A43DA68AFF4FFD25221D7"
                       "D0221B22CAC5D3BB2AFA1D29ADB57751B452B1955D9E7CF9AA021A57FCD312BF", 16),
+        "beta": int("6E2D97A3412465768BD58D01498BCA70C46DA16F0793456BFCB09CEF8D6BD8B7"
+                    "D0A9B41C4BC17716868276084804A246F4D83FF18B017F66924FA0AF5853A859", 16),
+        "b": 7,
+        "g": (2, int("53BC462C8AF1C5D62098452AC975A06C798D8C3DD42A932A2D374C5AAD56C4B9"
+                     "8FA5D711260D7E512638B64251CF3B6FCA419413C12543CBDCC79B77896B4DE2", 16)),
     },
 }
 
@@ -204,8 +213,78 @@ def scalar_vector(bits, n, split, a, b, i):
     ]
 
 
+def pt_add(p, P, Q):
+    """Sum of two points in affine coordinates. None is the point at infinity."""
+    if P is None:
+        return Q
+    if Q is None:
+        return P
+    (x1, y1), (x2, y2) = P, Q
+    if x1 == x2:
+        if (y1 + y2) % p == 0:
+            return None
+        slope = 3 * x1 * x1 * pow(2 * y1, -1, p) % p
+    else:
+        slope = (y2 - y1) * pow(x2 - x1, -1, p) % p
+    x3 = (slope * slope - x1 - x2) % p
+    return x3, (slope * (x1 - x3) - y1) % p
+
+
+def pt_mul(p, k, P):
+    R = None
+    for bit in bin(k)[2:]:
+        R = pt_add(p, R, R)
+        if bit == "1":
+            R = pt_add(p, R, P)
+    return R
+
+
+def ge_vectors(bits, curve):
+    p, n, lam, beta, b, G = (curve[k] for k in ("p", "n", "lambda", "beta", "b", "g"))
+    rng = Rng("secp256k1/arith/ge/%d" % bits)
+
+    def on_curve(P):
+        return P is None or (P[1] * P[1] - P[0]**3 - b) % p == 0
+
+    def neg(P):
+        return None if P is None else (P[0], -P[1] % p)
+
+    def endo(P):
+        return beta * P[0] % p, P[1]
+
+    def rand_point():
+        return pt_mul(p, 1 + rng.below(n - 1), G)
+
+    assert on_curve(G) and pt_mul(p, n, G) is None and pt_mul(p, lam, G) == endo(G)
+    P1, P2, P3 = rand_point(), rand_point(), rand_point()
+    pairs = [(G, G), (G, neg(G)), (G, pt_add(p, G, G)), (None, G), (G, None), (None, None),
+             (P1, endo(P1)), (P1, endo(endo(P1))), (P1, neg(endo(P1))),
+             (P2, P2), (P2, neg(P2)), (P3, None), (None, P3)]
+    pairs += [(rand_point(), rand_point()) for _ in range(12)]
+    scalars = [0, 1, 2, 3, n - 1, n - 2, lam, n // 2, 2**(bits // 2), 2**(bits // 2) - 1]
+    gscalars = [1, n - 1, 2**(bits // 2), 0, lam, 2, (n + 1) // 2, 2**(bits // 2) - 1, n - 2, 3]
+
+    def coords(prefix, P):
+        x, y = P if P is not None else (0, 0)
+        return [(prefix + "x", x), (prefix + "y", y), (prefix + "inf", int(P is None))]
+
+    vectors = []
+    for i, (P, Q) in enumerate(pairs):
+        k = scalars[i] if i < len(scalars) else rng.below(n)
+        kg = gscalars[i] if i < len(gscalars) else rng.below(n)
+        total, double, multiple = pt_add(p, P, Q), pt_add(p, P, P), pt_mul(p, k, P)
+        gen = pt_mul(p, kg, G)
+        combined = pt_add(p, multiple, gen)
+        assert all(on_curve(R) for R in (P, Q, total, double, multiple, gen, combined))
+        vectors.append(coords("p", P) + coords("q", Q) + coords("sum_", total) + coords("dbl_", double)
+                       + [("lam_x", 0 if P is None else endo(P)[0]), ("k", k)] + coords("mul_", multiple)
+                       + [("kg", kg)] + coords("gen_", gen) + coords("lin_", combined))
+    return vectors
+
+
 INT_FIELDS = ("a_is_canonical", "a_is_square", "cmp", "addint_k", "mulint_k",
-              "a_overflow", "add_overflow", "is_high", "shift")
+              "a_overflow", "add_overflow", "is_high", "shift",
+              "pinf", "qinf", "sum_inf", "dbl_inf", "mul_inf", "gen_inf", "lin_inf")
 
 
 def emit(name, vectors, nbytes):
@@ -241,6 +320,8 @@ def main():
     print("")
     emit("arith_scalar_vector",
          [scalar_vector(bits, n, split, a, b, i) for i, (a, b) in enumerate(sc_pairs)], bits // 8)
+    print("")
+    emit("arith_ge_vector", ge_vectors(bits, CURVES[bits]), bits // 8)
 
 
 if __name__ == "__main__":
