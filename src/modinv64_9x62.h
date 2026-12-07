@@ -4,8 +4,8 @@
  * file COPYING or https://www.opensource.org/licenses/mit-license.php.*
  **********************************************************************/
 
-#ifndef SECP256K1_MODINV64_H
-#define SECP256K1_MODINV64_H
+#ifndef SECP256K1_MODINV64_9X62_H
+#define SECP256K1_MODINV64_9X62_H
 
 #include "util.h"
 
@@ -15,13 +15,13 @@
 
 /* A signed 62-bit limb representation of integers.
  *
- * Its value is sum(v[i] * 2^(62*i), i=0..4). */
+ * Its value is sum(v[i] * 2^(62*i), i=0..8). */
 typedef struct {
-    int64_t v[5];
+    int64_t v[9];
 } secp256k1_modinv64_signed62;
 
 typedef struct {
-    /* The modulus in signed62 notation, must be odd and in [3, 2^256]. */
+    /* The modulus in signed62 notation, must be odd and in [3, 2^512]. */
     secp256k1_modinv64_signed62 modulus;
 
     /* modulus^{-1} mod 2^62 */
@@ -44,4 +44,4 @@ static void secp256k1_modinv64(secp256k1_modinv64_signed62 *x, const secp256k1_m
  * cannot be computed. */
 static int secp256k1_jacobi64_maybe_var(const secp256k1_modinv64_signed62 *x, const secp256k1_modinv64_modinfo *modinfo);
 
-#endif /* SECP256K1_MODINV64_H */
+#endif /* SECP256K1_MODINV64_9X62_H */
