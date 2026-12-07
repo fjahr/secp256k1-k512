@@ -11,7 +11,7 @@
 
 static void test_exhaustive_ecdh(const secp256k1_context *ctx, const secp256k1_ge *group) {
     int i, j;
-    unsigned char seckeys[EXHAUSTIVE_TEST_ORDER - 1][32];
+    unsigned char seckeys[EXHAUSTIVE_TEST_ORDER - 1][SECP256K1_SCALAR_BYTES];
     secp256k1_pubkey pubkeys[EXHAUSTIVE_TEST_ORDER - 1];
 
     /* Construct key pairs (32-byte secret key, public key object) for the entire group. */
@@ -39,8 +39,8 @@ static void test_exhaustive_ecdh(const secp256k1_context *ctx, const secp256k1_g
             {
                 secp256k1_ge ecdh_ge_expected = group[(i * j) % EXHAUSTIVE_TEST_ORDER];
                 unsigned char ecdh_result_expected[32];
-                unsigned char x[32];
-                unsigned char y[32];
+                unsigned char x[SECP256K1_FE_BYTES];
+                unsigned char y[SECP256K1_FE_BYTES];
 
                 secp256k1_fe_normalize_var(&ecdh_ge_expected.x);
                 secp256k1_fe_normalize_var(&ecdh_ge_expected.y);

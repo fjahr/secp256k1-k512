@@ -232,7 +232,7 @@ static void test_exhaustive_ecmult_multi(const secp256k1_context *ctx, const sec
 
 static void r_from_k(secp256k1_scalar *r, const secp256k1_ge *group, int k, int* overflow) {
     secp256k1_fe x;
-    unsigned char x_bin[32];
+    unsigned char x_bin[SECP256K1_FE_BYTES];
     k %= EXHAUSTIVE_TEST_ORDER;
     x = group[k].x;
     secp256k1_fe_normalize(&x);
@@ -253,7 +253,7 @@ static void test_exhaustive_verify(const secp256k1_context *ctx, const secp256k1
                     secp256k1_scalar sk_s, msg_s, r_s, s_s;
                     secp256k1_scalar s_times_k_s, msg_plus_r_times_sk_s;
                     int k, should_verify;
-                    unsigned char msg32[32];
+                    unsigned char msg32[SECP256K1_SCALAR_BYTES];
 
                     if (skip_section(&iter)) continue;
 
@@ -306,7 +306,7 @@ static void test_exhaustive_sign(const secp256k1_context *ctx, const secp256k1_g
                 int ret;
                 secp256k1_ecdsa_signature sig;
                 secp256k1_scalar sk, msg, r, s, expected_r;
-                unsigned char sk32[32], msg32[32];
+                unsigned char sk32[SECP256K1_SCALAR_BYTES], msg32[SECP256K1_SCALAR_BYTES];
                 secp256k1_scalar_set_int(&msg, i);
                 secp256k1_scalar_set_int(&sk, j);
                 secp256k1_scalar_get_b32(sk32, &sk);

@@ -24,7 +24,7 @@ static void test_exhaustive_recovery_sign(const secp256k1_context *ctx, const se
                 secp256k1_ecdsa_recoverable_signature rsig;
                 secp256k1_ecdsa_signature sig;
                 secp256k1_scalar sk, msg, r, s, expected_r;
-                unsigned char sk32[32], msg32[32];
+                unsigned char sk32[SECP256K1_SCALAR_BYTES], msg32[SECP256K1_SCALAR_BYTES];
                 int expected_recid;
                 int recid;
                 int overflow;
@@ -94,7 +94,7 @@ static void test_exhaustive_recovery_verify(const secp256k1_context *ctx, const 
                     secp256k1_scalar s_times_k_s, msg_plus_r_times_sk_s;
                     int recid = 0;
                     int k, should_verify;
-                    unsigned char msg32[32];
+                    unsigned char msg32[SECP256K1_SCALAR_BYTES];
 
                     if (skip_section(&iter)) continue;
 

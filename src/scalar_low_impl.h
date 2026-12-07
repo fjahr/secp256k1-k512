@@ -28,7 +28,7 @@ SECP256K1_INLINE static void secp256k1_scalar_set_int(secp256k1_scalar *r, unsig
 SECP256K1_INLINE static uint32_t secp256k1_scalar_get_bits_limb32(const secp256k1_scalar *a, unsigned int offset, unsigned int count) {
     SECP256K1_SCALAR_VERIFY(a);
     VERIFY_CHECK(count > 0 && count <= 32);
-    VERIFY_CHECK(offset <= 256 - count);
+    VERIFY_CHECK(offset <= SECP256K1_CURVE_BITS - count);
     VERIFY_CHECK((offset + count - 1) >> 5 == offset >> 5);
 
     if (offset < 32) {
@@ -41,7 +41,7 @@ SECP256K1_INLINE static uint32_t secp256k1_scalar_get_bits_limb32(const secp256k
 SECP256K1_INLINE static uint32_t secp256k1_scalar_get_bits_var(const secp256k1_scalar *a, unsigned int offset, unsigned int count) {
     SECP256K1_SCALAR_VERIFY(a);
     VERIFY_CHECK(count > 0 && count <= 32);
-    VERIFY_CHECK(offset <= 256 - count);
+    VERIFY_CHECK(offset <= SECP256K1_CURVE_BITS - count);
 
     if (offset < 32) {
         return (*a >> offset) & (0xFFFFFFFF >> (32 - count));
@@ -79,7 +79,7 @@ static void secp256k1_scalar_set_b32(secp256k1_scalar *r, const unsigned char *b
     int i;
     int over = 0;
     *r = 0;
-    for (i = 0; i < 32; i++) {
+    for (i = 0; i < SECP256K1_SCALAR_BYTES; i++) {
         *r = (*r * 0x100) + b32[i];
         if (*r >= EXHAUSTIVE_TEST_ORDER) {
             over = 1;
@@ -94,8 +94,8 @@ static void secp256k1_scalar_set_b32(secp256k1_scalar *r, const unsigned char *b
 static void secp256k1_scalar_get_b32(unsigned char *bin, const secp256k1_scalar* a) {
     SECP256K1_SCALAR_VERIFY(a);
 
-    memset(bin, 0, 32);
-    bin[28] = *a >> 24; bin[29] = *a >> 16; bin[30] = *a >> 8; bin[31] = *a;
+    memset(bin, 0, SECP256K1_SCALAR_BYTES);
+    bin[SECP256K1_SCALAR_BYTES - 4] = *a >> 24; bin[SECP256K1_SCALAR_BYTES - 3] = *a >> 16; bin[SECP256K1_SCALAR_BYTES - 2] = *a >> 8; bin[SECP256K1_SCALAR_BYTES - 1] = *a;
 }
 
 SECP256K1_INLINE static int secp256k1_scalar_is_zero(const secp256k1_scalar *a) {
