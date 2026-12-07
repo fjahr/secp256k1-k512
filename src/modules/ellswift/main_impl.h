@@ -311,21 +311,21 @@ static int secp256k1_ellswift_xswiftec_inv_var(secp256k1_fe *t, const secp256k1_
  * hasher is a SHA256 object to which an incrementing 4-byte counter is written to generate randomness.
  * Writing 13 bytes (4 bytes for counter, plus 9 bytes for the SHA256 padding) cannot cross a
  * 64-byte block size boundary (to make sure it only triggers a single SHA256 compression). */
-static void secp256k1_ellswift_prng(const secp256k1_hash_ctx *hash_ctx, unsigned char* out32, const secp256k1_sha256 *hasher, uint32_t cnt) {
-    secp256k1_sha256 hash = *hasher;
+static void secp256k1_ellswift_prng(const secp256k1_hash_ctx *hash_ctx, unsigned char* out32, const secp256k1_curvehash *hasher, uint32_t cnt) {
+    secp256k1_curvehash hash = *hasher;
     unsigned char buf4[4];
 #ifdef VERIFY
-    size_t blocks = hash.bytes >> 6;
+    size_t blocks = hash.bytes / SECP256K1_CURVEHASH_BLOCK_BYTES;
 #endif
     buf4[0] = cnt;
     buf4[1] = cnt >> 8;
     buf4[2] = cnt >> 16;
     buf4[3] = cnt >> 24;
-    secp256k1_sha256_write(hash_ctx, &hash, buf4, 4);
-    secp256k1_sha256_finalize(hash_ctx, &hash, out32);
+    secp256k1_curvehash_write(hash_ctx, &hash, buf4, 4);
+    secp256k1_curvehash_finalize(hash_ctx, &hash, out32);
 
     /* Writing and finalizing together should trigger exactly one SHA256 compression. */
-    VERIFY_CHECK(((hash.bytes) >> 6) == (blocks + 1));
+    VERIFY_CHECK(((hash.bytes) / SECP256K1_CURVEHASH_BLOCK_BYTES) == (blocks + 1));
 }
 
 /** Find an ElligatorSwift encoding (u, t) for X coordinate x, and random Y coordinate.
@@ -334,9 +334,9 @@ static void secp256k1_ellswift_prng(const secp256k1_hash_ctx *hash_ctx, unsigned
  * needs encoding.
  *
  * hasher is a hasher in the secp256k1_ellswift_prng sense, with the same restrictions. */
-static void secp256k1_ellswift_xelligatorswift_var(const secp256k1_context *ctx, unsigned char *u32, secp256k1_fe *t, const secp256k1_fe *x, const secp256k1_sha256 *hasher) {
+static void secp256k1_ellswift_xelligatorswift_var(const secp256k1_context *ctx, unsigned char *u32, secp256k1_fe *t, const secp256k1_fe *x, const secp256k1_curvehash *hasher) {
     /* Pool of 3-bit branch values. */
-    unsigned char branch_hash[32];
+    unsigned char branch_hash[SECP256K1_CURVEHASH_BYTES];
     /* Number of 3-bit values in branch_hash left. */
     int branches_left = 0;
     /* Field elements u and branch values are extracted from RNG based on hasher for consecutive
@@ -376,7 +376,7 @@ static void secp256k1_ellswift_xelligatorswift_var(const secp256k1_context *ctx,
  * as input, and returns an encoding that matches the provided Y coordinate rather than a random
  * one.
  */
-static void secp256k1_ellswift_elligatorswift_var(const secp256k1_context *ctx, unsigned char *u32, secp256k1_fe *t, const secp256k1_ge *p, const secp256k1_sha256 *hasher) {
+static void secp256k1_ellswift_elligatorswift_var(const secp256k1_context *ctx, unsigned char *u32, secp256k1_fe *t, const secp256k1_ge *p, const secp256k1_curvehash *hasher) {
     secp256k1_ellswift_xelligatorswift_var(ctx, u32, t, &p->x, hasher);
     secp256k1_fe_normalize_var(t);
     if (secp256k1_fe_is_odd(t) != secp256k1_fe_is_odd(&p->y)) {
@@ -403,23 +403,24 @@ int secp256k1_ellswift_encode(const secp256k1_context *ctx, unsigned char *ell64
 
     if (secp256k1_pubkey_load(ctx, &p, pubkey)) {
         secp256k1_fe t;
-        unsigned char p64[64] = {0};
-        secp256k1_sha256 hash;
+        /* The public key and as many zero bytes as complete a hash block after the two tag hashes. */
+        unsigned char p64[2 * SECP256K1_CURVEHASH_BLOCK_BYTES - 2 * SECP256K1_CURVEHASH_BYTES] = {0};
+        secp256k1_curvehash hash;
 
         /* Set up hasher state; the used RNG is H(pubkey || "\x00"*31 || rnd32 || cnt++), using
          * BIP340 tagged hash with tag "secp256k1_ellswift_encode". */
         secp256k1_ellswift_sha256_init_encode(&hash);
         secp256k1_ge_serialize33(&p, p64);
-        secp256k1_sha256_write(&ctx->hash_ctx, &hash, p64, sizeof(p64));
-        secp256k1_sha256_write(&ctx->hash_ctx, &hash, rnd32, 32);
+        secp256k1_curvehash_write(&ctx->hash_ctx, &hash, p64, sizeof(p64));
+        secp256k1_curvehash_write(&ctx->hash_ctx, &hash, rnd32, SECP256K1_SCALAR_BYTES);
 
         /* Compute ElligatorSwift encoding and construct output. */
         secp256k1_ellswift_elligatorswift_var(ctx, ell64, &t, &p, &hash); /* puts u in ell64[0..32] */
-        secp256k1_fe_get_b32(ell64 + 32, &t); /* puts t in ell64[32..64] */
+        secp256k1_fe_get_b32(ell64 + SECP256K1_FE_BYTES, &t); /* puts t in ell64[32..64] */
         return 1;
     }
     /* Only reached in case the provided pubkey is invalid. */
-    memset(ell64, 0, 64);
+    memset(ell64, 0, 2 * SECP256K1_FE_BYTES);
     return 0;
 }
 
@@ -435,15 +436,16 @@ static void secp256k1_ellswift_sha256_init_create(secp256k1_sha256* hash) {
 int secp256k1_ellswift_create(const secp256k1_context *ctx, unsigned char *ell64, const unsigned char *seckey32, const unsigned char *auxrnd32) {
     secp256k1_ge p;
     secp256k1_fe t;
-    secp256k1_sha256 hash;
+    secp256k1_curvehash hash;
     secp256k1_scalar seckey_scalar;
     int ret;
-    static const unsigned char zero32[32] = {0};
+    /* As many zero bytes as complete a hash block after the two tag hashes and the key. */
+    static const unsigned char zero32[2 * SECP256K1_CURVEHASH_BLOCK_BYTES - 2 * SECP256K1_CURVEHASH_BYTES - SECP256K1_SCALAR_BYTES] = {0};
 
     /* Sanity check inputs. */
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(ell64 != NULL);
-    memset(ell64, 0, 64);
+    memset(ell64, 0, 2 * SECP256K1_FE_BYTES);
     ARG_CHECK(secp256k1_ecmult_gen_context_is_built(&ctx->ecmult_gen_ctx));
     ARG_CHECK(seckey32 != NULL);
 
@@ -456,19 +458,19 @@ int secp256k1_ellswift_create(const secp256k1_context *ctx, unsigned char *ell64
     /* Set up hasher state. The used RNG is H(seckey32 || "\x00"*32 [|| auxrnd32] || cnt++),
      * using BIP340 tagged hash with tag "secp256k1_ellswift_create". */
     secp256k1_ellswift_sha256_init_create(&hash);
-    secp256k1_sha256_write(&ctx->hash_ctx, &hash, seckey32, 32);
-    secp256k1_sha256_write(&ctx->hash_ctx, &hash, zero32, sizeof(zero32));
+    secp256k1_curvehash_write(&ctx->hash_ctx, &hash, seckey32, SECP256K1_SCALAR_BYTES);
+    secp256k1_curvehash_write(&ctx->hash_ctx, &hash, zero32, sizeof(zero32));
     /* Declassify only hash state. seckey32 has been hashed, but copy remains in the hash buffer */
     secp256k1_declassify(ctx, &hash.s, sizeof(hash.s));
-    if (auxrnd32) secp256k1_sha256_write(&ctx->hash_ctx, &hash, auxrnd32, 32);
+    if (auxrnd32) secp256k1_curvehash_write(&ctx->hash_ctx, &hash, auxrnd32, SECP256K1_SCALAR_BYTES);
 
     /* Compute ElligatorSwift encoding and construct output. */
     secp256k1_ellswift_elligatorswift_var(ctx, ell64, &t, &p, &hash); /* puts u in ell64[0..32] */
-    secp256k1_fe_get_b32(ell64 + 32, &t); /* puts t in ell64[32..64] */
+    secp256k1_fe_get_b32(ell64 + SECP256K1_FE_BYTES, &t); /* puts t in ell64[32..64] */
 
-    secp256k1_memczero(ell64, 64, !ret);
+    secp256k1_memczero(ell64, 2 * SECP256K1_FE_BYTES, !ret);
     secp256k1_scalar_clear(&seckey_scalar);
-    secp256k1_sha256_clear(&hash);
+    secp256k1_curvehash_clear(&hash);
 
     return ret;
 }
@@ -481,7 +483,7 @@ int secp256k1_ellswift_decode(const secp256k1_context *ctx, secp256k1_pubkey *pu
     ARG_CHECK(ell64 != NULL);
 
     secp256k1_fe_set_b32_mod(&u, ell64);
-    secp256k1_fe_set_b32_mod(&t, ell64 + 32);
+    secp256k1_fe_set_b32_mod(&t, ell64 + SECP256K1_FE_BYTES);
     secp256k1_fe_normalize_var(&t);
     secp256k1_ellswift_swiftec_var(&p, &u, &t);
     secp256k1_pubkey_save(pubkey, &p);
@@ -493,9 +495,9 @@ static int ellswift_xdh_hash_function_prefix_impl(const secp256k1_hash_ctx *hash
 
     secp256k1_sha256_initialize(&sha);
     secp256k1_sha256_write(hash_ctx, &sha, data, 64);
-    secp256k1_sha256_write(hash_ctx, &sha, ell_a64, 64);
-    secp256k1_sha256_write(hash_ctx, &sha, ell_b64, 64);
-    secp256k1_sha256_write(hash_ctx, &sha, x32, 32);
+    secp256k1_sha256_write(hash_ctx, &sha, ell_a64, 2 * SECP256K1_FE_BYTES);
+    secp256k1_sha256_write(hash_ctx, &sha, ell_b64, 2 * SECP256K1_FE_BYTES);
+    secp256k1_sha256_write(hash_ctx, &sha, x32, SECP256K1_FE_BYTES);
     secp256k1_sha256_finalize(hash_ctx, &sha, output);
     secp256k1_sha256_clear(&sha);
 
@@ -521,9 +523,9 @@ static int ellswift_xdh_hash_function_bip324_impl(const secp256k1_hash_ctx *hash
     (void)data;
 
     secp256k1_ellswift_sha256_init_bip324(&sha);
-    secp256k1_sha256_write(hash_ctx, &sha, ell_a64, 64);
-    secp256k1_sha256_write(hash_ctx, &sha, ell_b64, 64);
-    secp256k1_sha256_write(hash_ctx, &sha, x32, 32);
+    secp256k1_sha256_write(hash_ctx, &sha, ell_a64, 2 * SECP256K1_FE_BYTES);
+    secp256k1_sha256_write(hash_ctx, &sha, ell_b64, 2 * SECP256K1_FE_BYTES);
+    secp256k1_sha256_write(hash_ctx, &sha, x32, SECP256K1_FE_BYTES);
     secp256k1_sha256_finalize(hash_ctx, &sha, output);
     secp256k1_sha256_clear(&sha);
 
@@ -542,7 +544,7 @@ int secp256k1_ellswift_xdh(const secp256k1_context *ctx, unsigned char *output, 
     int is_sec_valid;
     secp256k1_scalar s;
     secp256k1_fe xn, xd, px, u, t;
-    unsigned char sx[32];
+    unsigned char sx[SECP256K1_FE_BYTES];
     const unsigned char* theirs64;
 
     VERIFY_CHECK(ctx != NULL);
@@ -555,7 +557,7 @@ int secp256k1_ellswift_xdh(const secp256k1_context *ctx, unsigned char *output, 
     /* Load remote public key (as fraction). */
     theirs64 = party ? ell_a64 : ell_b64;
     secp256k1_fe_set_b32_mod(&u, theirs64);
-    secp256k1_fe_set_b32_mod(&t, theirs64 + 32);
+    secp256k1_fe_set_b32_mod(&t, theirs64 + SECP256K1_FE_BYTES);
     secp256k1_ellswift_xswiftec_frac_var(&xn, &xd, &u, &t);
 
     /* Load private key (using one if invalid). */
