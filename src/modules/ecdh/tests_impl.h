@@ -10,12 +10,14 @@
 #include "../../unit_test.h"
 #include "../../testutil.h"
 
+#if SECP256K1_CURVE_BITS == 256
 static int ecdh_hash_function_test_xpassthru(unsigned char *output, const unsigned char *x, const unsigned char *y, void *data) {
     (void)y;
     (void)data;
     memcpy(output, x, SECP256K1_FE_BYTES);
     return 1;
 }
+#endif
 
 static int ecdh_hash_function_test_fail(unsigned char *output, const unsigned char *x, const unsigned char *y, void *data) {
     (void)output;
@@ -172,6 +174,7 @@ static void test_result_basepoint(void) {
     }
 }
 
+#if SECP256K1_CURVE_BITS == 256
 static void test_ecdh_wycheproof(void) {
 #include "../../wycheproof/ecdh_secp256k1_test.h"
     int t;
@@ -204,6 +207,7 @@ static void test_ecdh_wycheproof(void) {
         CHECK(memcmp(output_ecdh, expected_shared_secret, testvectors[t].shared_len) == 0);
     }
 }
+#endif
 
 /* --- Test registry --- */
 static const struct tf_test_entry tests_ecdh[] = {
@@ -211,7 +215,9 @@ static const struct tf_test_entry tests_ecdh[] = {
     CASE1(test_ecdh_generator_basepoint),
     CASE1(test_bad_scalar),
     CASE1(test_result_basepoint),
+#if SECP256K1_CURVE_BITS == 256
     CASE1(test_ecdh_wycheproof),
+#endif
     CASE1(test_ecdh_ctx_sha256),
 };
 
