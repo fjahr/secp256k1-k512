@@ -18,14 +18,31 @@
 #include "ecmult_gen.h"
 #include "ecmult_gen_compute_table_impl.h"
 
+/* What differs between the curves: the name of the output file, the number of
+ * 32-bit words in a table entry, and the largest of the comb configurations. */
+#define W4 "%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32
+#if SECP256K1_CURVE_BITS == 512
+#define OUTFILE_NAME "precomputed_ecmult_gen_k512.c"
+#define ENTRY_FORMAT "S("W4","W4","W4","W4","W4","W4","W4","W4")"
+/* An entry has more words than there are letters, so the parameters are numbered. */
+#define ENTRY_MACRO "#define S(w0,w1,w2,w3,w4,w5,w6,w7,w8,w9,w10,w11,w12,w13,w14,w15,w16,w17,w18,w19,w20,w21,w22,w23,w24,w25,w26,w27,w28,w29,w30,w31) SECP256K1_GE_STORAGE_CONST16(0x##w0##u,0x##w1##u,0x##w2##u,0x##w3##u,0x##w4##u,0x##w5##u,0x##w6##u,0x##w7##u,0x##w8##u,0x##w9##u,0x##w10##u,0x##w11##u,0x##w12##u,0x##w13##u,0x##w14##u,0x##w15##u,0x##w16##u,0x##w17##u,0x##w18##u,0x##w19##u,0x##w20##u,0x##w21##u,0x##w22##u,0x##w23##u,0x##w24##u,0x##w25##u,0x##w26##u,0x##w27##u,0x##w28##u,0x##w29##u,0x##w30##u,0x##w31##u)\n"
+#define CONFIG_LARGE_BLOCKS 86
+#else
+#define OUTFILE_NAME "precomputed_ecmult_gen.c"
+#define ENTRY_FORMAT "S("W4","W4","W4","W4")"
+#define ENTRY_MACRO "#define S(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p) SECP256K1_GE_STORAGE_CONST(0x##a##u,0x##b##u,0x##c##u,0x##d##u,0x##e##u,0x##f##u,0x##g##u,0x##h##u,0x##i##u,0x##j##u,0x##k##u,0x##l##u,0x##m##u,0x##n##u,0x##o##u,0x##p##u)\n"
+#define CONFIG_LARGE_BLOCKS 43
+#endif
+
+/* The large configuration has a spacing of 1, so it needs no doublings. */
 static const int CONFIGS[][2] = {
     {2, 5},
     {11, 6},
-    {43, 6}
+    {CONFIG_LARGE_BLOCKS, 6}
 };
 
 static void print_table(FILE* fp, int blocks, int teeth) {
-    int spacing = CEIL_DIV(256, blocks * teeth);
+    int spacing = CEIL_DIV(COMB_RANGE, blocks * teeth);
     size_t points = ((size_t)1) << (teeth - 1);
     int outer;
     size_t inner;
@@ -37,8 +54,7 @@ static void print_table(FILE* fp, int blocks, int teeth) {
     for (outer = 0; outer != blocks; outer++) {
         fprintf(fp,"{");
         for (inner = 0; inner != points; inner++) {
-            fprintf(fp, "S(%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32
-                        ",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32")",
+            fprintf(fp, ENTRY_FORMAT,
                     SECP256K1_GE_STORAGE_CONST_GET(table[outer * points + inner]));
             if (inner != points - 1) {
                 fprintf(fp,",\n");
@@ -54,7 +70,7 @@ static void print_table(FILE* fp, int blocks, int teeth) {
 }
 
 int main(int argc, char **argv) {
-    const char outfile[] = "src/precomputed_ecmult_gen.c";
+    const char outfile[] = "src/" OUTFILE_NAME;
     FILE* fp;
     size_t config;
     int did_current_config = 0;
@@ -74,9 +90,9 @@ int main(int argc, char **argv) {
     fprintf(fp, "#include \"ecmult_gen.h\"\n");
     fprintf(fp, "#include \"precomputed_ecmult_gen.h\"\n");
     fprintf(fp, "#ifdef EXHAUSTIVE_TEST_ORDER\n");
-    fprintf(fp, "#    error Cannot compile precomputed_ecmult_gen.c in exhaustive test mode\n");
+    fprintf(fp, "#    error Cannot compile " OUTFILE_NAME " in exhaustive test mode\n");
     fprintf(fp, "#endif /* EXHAUSTIVE_TEST_ORDER */\n");
-    fprintf(fp, "#define S(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p) SECP256K1_GE_STORAGE_CONST(0x##a##u,0x##b##u,0x##c##u,0x##d##u,0x##e##u,0x##f##u,0x##g##u,0x##h##u,0x##i##u,0x##j##u,0x##k##u,0x##l##u,0x##m##u,0x##n##u,0x##o##u,0x##p##u)\n");
+    fprintf(fp, ENTRY_MACRO);
 
     fprintf(fp, "const secp256k1_ge_storage secp256k1_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS] = {\n");
     fprintf(fp, "#if 0\n");
@@ -90,7 +106,7 @@ int main(int argc, char **argv) {
         print_table(fp, COMB_BLOCKS, COMB_TEETH);
     }
     fprintf(fp, "#else\n");
-    fprintf(fp, "#    error Configuration mismatch, invalid COMB_* parameters. Try deleting precomputed_ecmult_gen.c before the build.\n");
+    fprintf(fp, "#    error Configuration mismatch, invalid COMB_* parameters. Try deleting " OUTFILE_NAME " before the build.\n");
     fprintf(fp, "#endif\n");
 
     fprintf(fp, "};\n");
