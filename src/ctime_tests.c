@@ -271,7 +271,7 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
         secp256k1_pubkey pk;
         const secp256k1_pubkey *pk_ptr[1];
         secp256k1_xonly_pubkey agg_pk;
-        unsigned char session_secrand[32];
+        unsigned char session_secrand[SECP256K1_CURVE_BITS / 8];
         uint64_t nonrepeating_cnt = 0;
         secp256k1_musig_secnonce secnonce;
         secp256k1_musig_pubnonce pubnonce;
@@ -280,11 +280,11 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
         secp256k1_musig_keyagg_cache cache;
         secp256k1_musig_session session;
         secp256k1_musig_partial_sig partial_sig;
-        unsigned char extra_input[32];
+        unsigned char extra_input[SECP256K1_CURVE_BITS / 8];
 
         pk_ptr[0] = &pk;
         pubnonce_ptr[0] = &pubnonce;
-        SECP256K1_CHECKMEM_DEFINE(key, 32);
+        SECP256K1_CHECKMEM_DEFINE(key, SECP256K1_CURVE_BITS / 8);
         memcpy(session_secrand, key, sizeof(session_secrand));
         session_secrand[0] = session_secrand[0] + 1;
         memcpy(extra_input, key, sizeof(extra_input));
@@ -294,7 +294,7 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
         CHECK(secp256k1_keypair_pub(ctx, &pk, &keypair));
         CHECK(secp256k1_musig_pubkey_agg(ctx, &agg_pk, &cache, pk_ptr, 1));
 
-        SECP256K1_CHECKMEM_UNDEFINE(key, 32);
+        SECP256K1_CHECKMEM_UNDEFINE(key, SECP256K1_CURVE_BITS / 8);
         SECP256K1_CHECKMEM_UNDEFINE(session_secrand, sizeof(session_secrand));
         SECP256K1_CHECKMEM_UNDEFINE(extra_input, sizeof(extra_input));
         ret = secp256k1_musig_nonce_gen(ctx, &secnonce, &pubnonce, session_secrand, key, &pk, msg, &cache, extra_input);

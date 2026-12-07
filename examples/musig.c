@@ -38,7 +38,7 @@ struct signer {
 #define N_SIGNERS 3
 /* Create a key pair, store it in signer_secrets->keypair and signer->pubkey */
 static int create_keypair(const secp256k1_context* ctx, struct signer_secrets *signer_secrets, struct signer *signer) {
-    unsigned char seckey[32];
+    unsigned char seckey[SECP256K1_CURVE_BITS / 8];
 
     if (!fill_random(seckey, sizeof(seckey))) {
         printf("Failed to generate randomness\n");
@@ -65,10 +65,10 @@ static int tweak(const secp256k1_context* ctx, secp256k1_xonly_pubkey *agg_pk, s
     secp256k1_pubkey output_pk;
     /* For BIP 32 tweaking the plain_tweak is set to a hash as defined in BIP
      * 32. */
-    unsigned char plain_tweak[32] = "this could be a BIP32 tweak....";
+    unsigned char plain_tweak[SECP256K1_CURVE_BITS / 8] = "this could be a BIP32 tweak....";
     /* For Taproot tweaking the xonly_tweak is set to the TapTweak hash as
      * defined in BIP 341 */
-    unsigned char xonly_tweak[32] = "this could be a Taproot tweak..";
+    unsigned char xonly_tweak[SECP256K1_CURVE_BITS / 8] = "this could be a Taproot tweak..";
 
 
     /* Plain tweaking which, for example, allows deriving multiple child
@@ -112,8 +112,8 @@ static int sign(const secp256k1_context* ctx, struct signer_secrets *signer_secr
     secp256k1_musig_aggnonce agg_pubnonce;
 
     for (i = 0; i < N_SIGNERS; i++) {
-        unsigned char seckey[32];
-        unsigned char session_secrand[32];
+        unsigned char seckey[SECP256K1_CURVE_BITS / 8];
+        unsigned char session_secrand[SECP256K1_CURVE_BITS / 8];
         /* Create random session ID. It is absolutely necessary that the session ID
          * is unique for every call of secp256k1_musig_nonce_gen. Otherwise
          * it's trivial for an attacker to extract the secret key! */
@@ -184,8 +184,8 @@ int main(void) {
     const secp256k1_pubkey *pubkeys_ptr[N_SIGNERS];
     secp256k1_xonly_pubkey agg_pk;
     secp256k1_musig_keyagg_cache cache;
-    unsigned char msg[32] = "this_could_be_the_hash_of_a_msg";
-    unsigned char sig[64];
+    unsigned char msg[SECP256K1_CURVE_BITS / 8] = "this_could_be_the_hash_of_a_msg";
+    unsigned char sig[SECP256K1_CURVE_BITS / 4];
     unsigned char randomize[32];
     int return_val;
 
@@ -252,7 +252,7 @@ int main(void) {
     printf("ok\n");
     printf("Verifying signature.....");
     fflush(stdout);
-    if (!secp256k1_schnorrsig_verify(ctx, sig, msg, 32, &agg_pk)) {
+    if (!secp256k1_schnorrsig_verify(ctx, sig, msg, sizeof(msg), &agg_pk)) {
         printf("FAILED\n");
         return EXIT_FAILURE;
     }
