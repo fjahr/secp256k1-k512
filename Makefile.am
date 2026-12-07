@@ -16,6 +16,7 @@ noinst_HEADERS += src/scalar_impl.h
 noinst_HEADERS += src/scalar_4x64_impl.h
 noinst_HEADERS += src/scalar_8x64.h
 noinst_HEADERS += src/scalar_8x64_impl.h
+noinst_HEADERS += src/scalar_k512_impl.h
 noinst_HEADERS += src/scalar_8x32_impl.h
 noinst_HEADERS += src/scalar_low_impl.h
 noinst_HEADERS += src/group.h
