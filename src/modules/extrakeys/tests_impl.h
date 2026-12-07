@@ -16,16 +16,16 @@ static void test_xonly_pubkey(void) {
     secp256k1_ge pk1;
     secp256k1_ge pk2;
     secp256k1_fe y;
-    unsigned char sk[32];
-    unsigned char xy_sk[32];
-    unsigned char buf32[32];
-    unsigned char ones32[32];
-    unsigned char zeros64[64] = { 0 };
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
+    unsigned char xy_sk[SECP256K1_SCALAR_BYTES];
+    unsigned char buf32[SECP256K1_FE_BYTES];
+    unsigned char ones32[SECP256K1_FE_BYTES];
+    unsigned char zeros64[2 * SECP256K1_FE_BYTES] = { 0 };
     int pk_parity;
     int i;
 
     testrand256(sk);
-    memset(ones32, 0xFF, 32);
+    memset(ones32, 0xFF, sizeof(ones32));
     testrand256(xy_sk);
     CHECK(secp256k1_ec_pubkey_create(CTX, &pk, sk) == 1);
     CHECK(secp256k1_xonly_pubkey_from_pubkey(CTX, &xonly_pk, &pk_parity, &pk) == 1);
@@ -62,7 +62,7 @@ static void test_xonly_pubkey(void) {
     /* Test xonly_pubkey_serialize and xonly_pubkey_parse */
     CHECK_ILLEGAL(CTX, secp256k1_xonly_pubkey_serialize(CTX, NULL, &xonly_pk));
     CHECK_ILLEGAL(CTX, secp256k1_xonly_pubkey_serialize(CTX, buf32, NULL));
-    CHECK(memcmp(buf32, zeros64, 32) == 0);
+    CHECK(memcmp(buf32, zeros64, sizeof(buf32)) == 0);
     {
         /* A pubkey filled with 0s will fail to serialize due to pubkey_load
          * special casing. */
@@ -95,10 +95,10 @@ static void test_xonly_pubkey(void) {
      * (because interpreted as X coordinate it does not correspond to a point on
      * the curve) then xonly_pubkey_parse should fail as well. */
     for (i = 0; i < COUNT; i++) {
-        unsigned char rand33[33];
+        unsigned char rand33[SECP256K1_FE_BYTES + 1];
         testrand256(&rand33[1]);
         rand33[0] = SECP256K1_TAG_PUBKEY_EVEN;
-        if (!secp256k1_ec_pubkey_parse(CTX, &pk, rand33, 33)) {
+        if (!secp256k1_ec_pubkey_parse(CTX, &pk, rand33, SECP256K1_FE_BYTES + 1)) {
             memset(&xonly_pk, 1, sizeof(xonly_pk));
             CHECK(secp256k1_xonly_pubkey_parse(CTX, &xonly_pk, &rand33[1]) == 0);
             CHECK(memcmp(&xonly_pk, zeros64, sizeof(xonly_pk)) == 0);
@@ -142,14 +142,14 @@ static void test_xonly_pubkey_comparison(void) {
 }
 
 static void test_xonly_pubkey_tweak(void) {
-    unsigned char zeros64[64] = { 0 };
-    unsigned char overflows[32];
-    unsigned char sk[32];
+    unsigned char zeros64[2 * SECP256K1_FE_BYTES] = { 0 };
+    unsigned char overflows[SECP256K1_SCALAR_BYTES];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
     secp256k1_pubkey internal_pk;
     secp256k1_xonly_pubkey internal_xonly_pk;
     secp256k1_pubkey output_pk;
     int pk_parity;
-    unsigned char tweak[32];
+    unsigned char tweak[SECP256K1_SCALAR_BYTES];
     int i;
 
     memset(overflows, 0xff, sizeof(overflows));
@@ -197,17 +197,17 @@ static void test_xonly_pubkey_tweak(void) {
 }
 
 static void test_xonly_pubkey_tweak_check(void) {
-    unsigned char zeros64[64] = { 0 };
-    unsigned char overflows[32];
-    unsigned char sk[32];
+    unsigned char zeros64[2 * SECP256K1_FE_BYTES] = { 0 };
+    unsigned char overflows[SECP256K1_SCALAR_BYTES];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
     secp256k1_pubkey internal_pk;
     secp256k1_xonly_pubkey internal_xonly_pk;
     secp256k1_pubkey output_pk;
     secp256k1_xonly_pubkey output_xonly_pk;
-    unsigned char output_pk32[32];
-    unsigned char buf32[32];
+    unsigned char output_pk32[SECP256K1_FE_BYTES];
+    unsigned char buf32[SECP256K1_FE_BYTES];
     int pk_parity;
-    unsigned char tweak[32];
+    unsigned char tweak[SECP256K1_SCALAR_BYTES];
 
     memset(overflows, 0xff, sizeof(overflows));
     testrand256(tweak);
@@ -251,10 +251,10 @@ static void test_xonly_pubkey_tweak_check(void) {
  * from the last pubkey. */
 #define N_PUBKEYS 32
 static void test_xonly_pubkey_tweak_recursive(void) {
-    unsigned char sk[32];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
     secp256k1_pubkey pk[N_PUBKEYS];
-    unsigned char pk_serialized[32];
-    unsigned char tweak[N_PUBKEYS - 1][32];
+    unsigned char pk_serialized[SECP256K1_FE_BYTES];
+    unsigned char tweak[N_PUBKEYS - 1][SECP256K1_SCALAR_BYTES];
     int i;
 
     testrand256(sk);
@@ -280,10 +280,10 @@ static void test_xonly_pubkey_tweak_recursive(void) {
 #undef N_PUBKEYS
 
 static void test_keypair(void) {
-    unsigned char sk[32];
-    unsigned char sk_tmp[32];
-    unsigned char zeros96[96] = { 0 };
-    unsigned char overflows[32];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
+    unsigned char sk_tmp[SECP256K1_SCALAR_BYTES];
+    unsigned char zeros96[SECP256K1_SCALAR_BYTES + 2 * SECP256K1_FE_BYTES] = { 0 };
+    unsigned char overflows[SECP256K1_SCALAR_BYTES];
     secp256k1_keypair keypair;
     secp256k1_pubkey pk, pk_tmp;
     secp256k1_xonly_pubkey xonly_pk, xonly_pk_tmp;
@@ -374,17 +374,17 @@ static void test_keypair(void) {
 }
 
 static void test_keypair_add(void) {
-    unsigned char sk[32];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
     secp256k1_keypair keypair;
-    unsigned char overflows[32];
-    unsigned char zeros96[96] = { 0 };
-    unsigned char tweak[32];
+    unsigned char overflows[SECP256K1_SCALAR_BYTES];
+    unsigned char zeros96[SECP256K1_SCALAR_BYTES + 2 * SECP256K1_FE_BYTES] = { 0 };
+    unsigned char tweak[SECP256K1_SCALAR_BYTES];
     int i;
 
     CHECK(sizeof(zeros96) == sizeof(keypair));
     testrand256(sk);
     testrand256(tweak);
-    memset(overflows, 0xFF, 32);
+    memset(overflows, 0xFF, SECP256K1_SCALAR_BYTES);
     CHECK(secp256k1_keypair_create(CTX, &keypair, sk) == 1);
 
     CHECK(secp256k1_keypair_xonly_tweak_add(CTX, &keypair, tweak) == 1);
@@ -429,11 +429,11 @@ static void test_keypair_add(void) {
     CHECK(memcmp(&keypair, zeros96, sizeof(keypair))  == 0);
     /* Only seckey part of keypair invalid */
     CHECK(secp256k1_keypair_create(CTX, &keypair, sk) == 1);
-    memset(&keypair, 0, 32);
+    memset(&keypair, 0, SECP256K1_SCALAR_BYTES);
     CHECK_ILLEGAL(CTX, secp256k1_keypair_xonly_tweak_add(CTX, &keypair, tweak));
     /* Only pubkey part of keypair invalid */
     CHECK(secp256k1_keypair_create(CTX, &keypair, sk) == 1);
-    memset(&keypair.data[32], 0, 64);
+    memset(&keypair.data[SECP256K1_SCALAR_BYTES], 0, 2 * SECP256K1_FE_BYTES);
     CHECK_ILLEGAL(CTX, secp256k1_keypair_xonly_tweak_add(CTX, &keypair, tweak));
 
     /* Check that the keypair_tweak_add implementation is correct */
@@ -443,8 +443,8 @@ static void test_keypair_add(void) {
         secp256k1_xonly_pubkey output_pk;
         secp256k1_pubkey output_pk_xy;
         secp256k1_pubkey output_pk_expected;
-        unsigned char pk32[32];
-        unsigned char sk32[32];
+        unsigned char pk32[SECP256K1_FE_BYTES];
+        unsigned char sk32[SECP256K1_SCALAR_BYTES];
         int pk_parity;
 
         testrand256(tweak);

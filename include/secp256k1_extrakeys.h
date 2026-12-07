@@ -20,7 +20,7 @@ extern "C" {
  *  compare keys, use secp256k1_xonly_pubkey_cmp.
  */
 typedef struct secp256k1_xonly_pubkey {
-    unsigned char data[64];
+    unsigned char data[SECP256K1_CURVE_BITS / 4];
 } secp256k1_xonly_pubkey;
 
 /** Opaque data structure that holds a keypair consisting of a secret and a
@@ -31,7 +31,7 @@ typedef struct secp256k1_xonly_pubkey {
  *  however guaranteed to be 96 bytes in size, and can be safely copied/moved.
  */
 typedef struct secp256k1_keypair {
-    unsigned char data[96];
+    unsigned char data[3 * (SECP256K1_CURVE_BITS / 8)];
 } secp256k1_keypair;
 
 /** Parse a 32-byte sequence into a xonly_pubkey object.

@@ -57,7 +57,7 @@ int secp256k1_xonly_pubkey_serialize(const secp256k1_context* ctx, unsigned char
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(output32 != NULL);
-    memset(output32, 0, 32);
+    memset(output32, 0, SECP256K1_FE_BYTES);
     ARG_CHECK(pubkey != NULL);
 
     if (!secp256k1_xonly_pubkey_load(ctx, &pk, pubkey)) {
@@ -68,7 +68,7 @@ int secp256k1_xonly_pubkey_serialize(const secp256k1_context* ctx, unsigned char
 }
 
 int secp256k1_xonly_pubkey_cmp(const secp256k1_context* ctx, const secp256k1_xonly_pubkey* pk0, const secp256k1_xonly_pubkey* pk1) {
-    unsigned char out[2][32];
+    unsigned char out[2][SECP256K1_FE_BYTES];
     const secp256k1_xonly_pubkey* pk[2];
     int i;
 
@@ -145,7 +145,7 @@ int secp256k1_xonly_pubkey_tweak_add(const secp256k1_context* ctx, secp256k1_pub
 
 int secp256k1_xonly_pubkey_tweak_add_check(const secp256k1_context* ctx, const unsigned char *tweaked_pubkey32, int tweaked_pk_parity, const secp256k1_xonly_pubkey *internal_pubkey, const unsigned char *tweak32) {
     secp256k1_ge pk;
-    unsigned char pk_expected32[32];
+    unsigned char pk_expected32[SECP256K1_FE_BYTES];
 
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(internal_pubkey != NULL);
@@ -160,13 +160,13 @@ int secp256k1_xonly_pubkey_tweak_add_check(const secp256k1_context* ctx, const u
     secp256k1_fe_normalize_var(&pk.y);
     secp256k1_fe_get_b32(pk_expected32, &pk.x);
 
-    return memcmp(&pk_expected32, tweaked_pubkey32, 32) == 0
+    return memcmp(&pk_expected32, tweaked_pubkey32, SECP256K1_FE_BYTES) == 0
             && secp256k1_fe_is_odd(&pk.y) == tweaked_pk_parity;
 }
 
 static void secp256k1_keypair_save(secp256k1_keypair *keypair, const secp256k1_scalar *sk, secp256k1_ge *pk) {
     secp256k1_scalar_get_b32(&keypair->data[0], sk);
-    secp256k1_pubkey_save((secp256k1_pubkey *)&keypair->data[32], pk);
+    secp256k1_pubkey_save((secp256k1_pubkey *)&keypair->data[SECP256K1_SCALAR_BYTES], pk);
 }
 
 
@@ -186,7 +186,7 @@ static int secp256k1_keypair_seckey_load(const secp256k1_context* ctx, secp256k1
  * pk with dummy values. */
 static int secp256k1_keypair_load(const secp256k1_context* ctx, secp256k1_scalar *sk, secp256k1_ge *pk, const secp256k1_keypair *keypair) {
     int ret;
-    const secp256k1_pubkey *pubkey = (const secp256k1_pubkey *)&keypair->data[32];
+    const secp256k1_pubkey *pubkey = (const secp256k1_pubkey *)&keypair->data[SECP256K1_SCALAR_BYTES];
 
     /* Need to declassify the pubkey because pubkey_load ARG_CHECKs if it's
      * invalid. */
@@ -225,10 +225,10 @@ int secp256k1_keypair_create(const secp256k1_context* ctx, secp256k1_keypair *ke
 int secp256k1_keypair_sec(const secp256k1_context* ctx, unsigned char *seckey, const secp256k1_keypair *keypair) {
     VERIFY_CHECK(ctx != NULL);
     ARG_CHECK(seckey != NULL);
-    memset(seckey, 0, 32);
+    memset(seckey, 0, SECP256K1_SCALAR_BYTES);
     ARG_CHECK(keypair != NULL);
 
-    memcpy(seckey, &keypair->data[0], 32);
+    memcpy(seckey, &keypair->data[0], SECP256K1_SCALAR_BYTES);
     return 1;
 }
 
@@ -238,7 +238,7 @@ int secp256k1_keypair_pub(const secp256k1_context* ctx, secp256k1_pubkey *pubkey
     memset(pubkey, 0, sizeof(*pubkey));
     ARG_CHECK(keypair != NULL);
 
-    memcpy(pubkey->data, &keypair->data[32], sizeof(*pubkey));
+    memcpy(pubkey->data, &keypair->data[SECP256K1_SCALAR_BYTES], sizeof(*pubkey));
     return 1;
 }
 
