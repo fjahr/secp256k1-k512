@@ -222,6 +222,12 @@ AC_ARG_WITH([ecmult-window], [AS_HELP_STRING([--with-ecmult-window=SIZE],
 )],
 [set_ecmult_window=$withval], [set_ecmult_window=15])
 
+AC_ARG_WITH([curve-bits], [AS_HELP_STRING([--with-curve-bits=256|512],
+[The curve to build for, given as its size in bits.]
+[256 is secp256k1, 512 is the curve described in doc/secp256k1-k512.md. [default=256]]
+)],
+[set_curve_bits=$withval], [set_curve_bits=256])
+
 AC_ARG_WITH([ecmult-gen-kb], [AS_HELP_STRING([--with-ecmult-gen-kb=2|22|86],
 [The size of the precomputed table for signing in multiples of 1024 bytes (on typical platforms).]
 [Larger values result in possibly better signing/keygeneration performance at the cost of a larger table.]
@@ -355,6 +361,15 @@ auto)
   ;;
 *)
   AC_MSG_ERROR([invalid wide multiplication implementation])
+  ;;
+esac
+
+case $set_curve_bits in
+256|512)
+  SECP_CONFIG_DEFINES="$SECP_CONFIG_DEFINES -DSECP256K1_CURVE_BITS=$set_curve_bits"
+  ;;
+*)
+  AC_MSG_ERROR([the curve size must be 256 or 512])
   ;;
 esac
 
@@ -512,6 +527,7 @@ echo "  module ellswift         = $enable_module_ellswift"
 echo "  module silentpayments   = $enable_module_silentpayments"
 echo
 echo "  asm                     = $set_asm"
+echo "  curve size              = $set_curve_bits bits"
 echo "  ecmult window size      = $set_ecmult_window"
 echo "  ecmult gen table size   = $set_ecmult_gen_kb KiB"
 # Hide test-only options unless they're used.

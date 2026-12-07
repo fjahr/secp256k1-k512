@@ -73,6 +73,13 @@ target_compile_definitions(secp256k1_common INTERFACE
   ECMULT_WINDOW_SIZE=${SECP256K1_ECMULT_WINDOW_SIZE}
 )
 
+set(SECP256K1_CURVE_BITS 256 CACHE STRING "The curve to build for, given as its size in bits. 256 is secp256k1, 512 is the curve described in doc/secp256k1-k512.md. [default=256]")
+set_property(CACHE SECP256K1_CURVE_BITS PROPERTY STRINGS 256 512)
+check_string_option_value(SECP256K1_CURVE_BITS)
+target_compile_definitions(secp256k1_common INTERFACE
+  SECP256K1_CURVE_BITS=${SECP256K1_CURVE_BITS}
+)
+
 set(SECP256K1_ECMULT_GEN_KB 86 CACHE STRING "The size of the precomputed table for signing in multiples of 1024 bytes (on typical platforms). Larger values result in possibly better signing or key generation performance at the cost of a larger table. Valid choices are 2, 22, 86. The default value is a reasonable setting for desktop machines (currently 86). [default=86]")
 set_property(CACHE SECP256K1_ECMULT_GEN_KB PROPERTY STRINGS 2 22 86)
 check_string_option_value(SECP256K1_ECMULT_GEN_KB)
@@ -320,6 +327,7 @@ message("  musig ............................... ${SECP256K1_ENABLE_MODULE_MUSIG
 message("  ElligatorSwift ...................... ${SECP256K1_ENABLE_MODULE_ELLSWIFT}")
 message("  Silent Payments ..................... ${SECP256K1_ENABLE_MODULE_SILENTPAYMENTS}")
 message("Parameters:")
+message("  curve size .......................... ${SECP256K1_CURVE_BITS} bits")
 message("  ecmult window size .................. ${SECP256K1_ECMULT_WINDOW_SIZE}")
 message("  ecmult gen table size ............... ${SECP256K1_ECMULT_GEN_KB} KiB")
 message("Optional features:")
