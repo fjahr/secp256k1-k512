@@ -64,3 +64,47 @@ print("Moduli for the modular inversion (signed 62-bit limbs, least significant 
 print("  p, in src/field_10x52_impl.h  = " + signed62(P))
 print("  n, in src/scalar_8x64_impl.h = " + signed62(N))
 print("  n^-1 mod 2^62                = 0x%X" % inverse_mod(N, 2^62))
+
+# Constants of secp256k1_scalar_split_lambda, derived from the trace of Frobenius as in
+# find_split_constants_explicit_tof in gen_split_lambda_constants.sage.
+t = C.trace_of_frobenius()
+c = Integer(sqrt((4*P - t**2)/3))
+A1 = Integer((t - c)/2 - 1)
+B1 = -c
+A2 = Integer((t + c)/2 - 1)
+B2 = -Integer(1 - (t - c)/2)
+assert Z(A1 + LAMBDA*B1) == 0
+assert Z(A2 + LAMBDA*B2) == 0
+assert A1*B2 - B1*A2 == N
+assert B1 < 0 < B2
+G1 = round((2^768)*B2/N)
+G2 = round((2^768)*(-B1)/N)
+
+# The proof in src/scalar_k512_impl.h needs these inequalities, here with the exact error terms.
+EPS1 = 2^512 * abs(QQ(G1)/2^768 - QQ(B2)/N)
+EPS2 = 2^512 * abs(QQ(G2)/2^768 - QQ(-B1)/N)
+assert (A1 + A2) % 2 == 1 and (-B1 + B2) % 2 == 1
+K1_BOUND = (A1 + A2 + 3)//2
+K2_BOUND = (-B1 + B2 + 3)//2
+assert A1*EPS1 + A2*EPS2 < 1 and (-B1)*EPS1 + B2*EPS2 < 1
+assert A1*(1/2 + EPS1) + A2*(1/2 + EPS2) < (A1 + A2)/2 + 1 < K1_BOUND < 2^256
+assert (-B1)*(1/2 + EPS1) + B2*(1/2 + EPS2) < (-B1 + B2)/2 + 1 < K2_BOUND < 2^256
+
+print()
+print("Lambda split, used in src/scalar_k512_impl.h:")
+print("  lambda =")
+print(words(LAMBDA))
+print("  a1  = 0x%x" % A1)
+print("  -b1 = 0x%x" % -B1)
+print("  a2  = 0x%x" % A2)
+print("  b2  = 0x%x" % B2)
+print("  minus_b1 =")
+print(words(-B1))
+print("  minus_b2 =")
+print(words(Z(-B2)))
+print("  g1 =")
+print(words(G1))
+print("  g2 =")
+print(words(G2))
+print("  (a1 + a2 + 3)/2  = 0x%x" % K1_BOUND)
+print("  (-b1 + b2 + 3)/2 = 0x%x" % K2_BOUND)
