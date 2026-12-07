@@ -37,6 +37,10 @@
 #  define SECP256K1_FE_VERIFY_FIELDS
 #endif
 
+#if SECP256K1_CURVE_BITS != 256
+#error "The field is not implemented for this curve yet"
+#endif
+
 #if defined(SECP256K1_WIDEMUL_INT128)
 #include "field_5x52.h"
 #elif defined(SECP256K1_WIDEMUL_INT64)

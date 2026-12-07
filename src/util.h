@@ -343,6 +343,15 @@ static SECP256K1_INLINE void secp256k1_int_cmov(int *r, const int *a, int flag) 
 # define SECP256K1_WIDEMUL_INT64 1
 #endif
 
+/* The curve to build for, given as the bit length of its field prime and group
+ * order. 256 is secp256k1. 512 is the curve described in doc/secp256k1-k512.md. */
+#ifndef SECP256K1_CURVE_BITS
+# define SECP256K1_CURVE_BITS 256
+#endif
+#if SECP256K1_CURVE_BITS != 256 && SECP256K1_CURVE_BITS != 512
+# error "SECP256K1_CURVE_BITS must be 256 or 512"
+#endif
+
 #ifndef __has_builtin
 #define __has_builtin(x) 0
 #endif
