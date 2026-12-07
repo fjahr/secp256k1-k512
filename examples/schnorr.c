@@ -20,7 +20,7 @@
 
 int main(void) {
     unsigned char msg[] = {'H', 'e', 'l', 'l', 'o', ' ', 'W', 'o', 'r', 'l', 'd', '!'};
-    unsigned char msg_hash[32];
+    unsigned char msg_hash[SECP256K1_CURVE_BITS / 8];
     unsigned char tag[] = {'m', 'y', '_', 'f', 'a', 'n', 'c', 'y', '_', 'p', 'r', 'o', 't', 'o', 'c', 'o', 'l'};
     unsigned char seckey[SECP256K1_CURVE_BITS / 8];
     unsigned char randomize[32];
@@ -85,7 +85,11 @@ int main(void) {
      * message that has intended consequences in the intended context (e.g.,
      * protocol A) but would have unintended consequences if it were valid in
      * some other context (e.g., protocol B). */
+#if SECP256K1_CURVE_BITS == 512
+    return_val = secp256k1_tagged_sha512(ctx, msg_hash, tag, sizeof(tag), msg, sizeof(msg));
+#else
     return_val = secp256k1_tagged_sha256(ctx, msg_hash, tag, sizeof(tag), msg, sizeof(msg));
+#endif
     assert(return_val);
 
     /* Generate 32 bytes of randomness to use with BIP-340 schnorr signing. */
@@ -115,7 +119,11 @@ int main(void) {
     }
 
     /* Compute the tagged hash on the received messages using the same tag as the signer. */
+#if SECP256K1_CURVE_BITS == 512
+    return_val = secp256k1_tagged_sha512(ctx, msg_hash, tag, sizeof(tag), msg, sizeof(msg));
+#else
     return_val = secp256k1_tagged_sha256(ctx, msg_hash, tag, sizeof(tag), msg, sizeof(msg));
+#endif
     assert(return_val);
 
     /* Verify a signature. This will return 1 if it's valid and 0 if it's not. */
