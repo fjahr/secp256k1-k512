@@ -1030,14 +1030,15 @@ static int secp256k1_ge_x_frac_on_curve_var(const secp256k1_fe *xn, const secp25
 
 SECP256K1_INLINE static void secp256k1_ge_impl_to_bytes(unsigned char *buf, const secp256k1_ge *a) {
     secp256k1_ge_storage s;
-    /* We require that the secp256k1_ge_storage type is exactly 64 bytes.
+    /* We require that the secp256k1_ge_storage type is exactly as large as two
+     * serialized field elements, which is 64 bytes for secp256k1.
      * This is formally not guaranteed by the C standard, but should hold on any
      * sane compiler in the real world. */
-    STATIC_ASSERT(sizeof(secp256k1_ge_storage) == 64);
+    STATIC_ASSERT(sizeof(secp256k1_ge_storage) == 2 * SECP256K1_FE_BYTES);
 
     VERIFY_CHECK(!a->infinity);
     secp256k1_ge_to_storage(&s, a);
-    memcpy(buf, &s, 64);
+    memcpy(buf, &s, 2 * SECP256K1_FE_BYTES);
 }
 static void secp256k1_ge_to_bytes(unsigned char *buf, const secp256k1_ge *a) {
     SECP256K1_GE_VERIFY(a);
@@ -1047,8 +1048,8 @@ static void secp256k1_ge_to_bytes(unsigned char *buf, const secp256k1_ge *a) {
 SECP256K1_INLINE static void secp256k1_ge_impl_from_bytes(secp256k1_ge *r, const unsigned char *buf) {
     secp256k1_ge_storage s;
 
-    STATIC_ASSERT(sizeof(secp256k1_ge_storage) == 64);
-    memcpy(&s, buf, 64);
+    STATIC_ASSERT(sizeof(secp256k1_ge_storage) == 2 * SECP256K1_FE_BYTES);
+    memcpy(&s, buf, 2 * SECP256K1_FE_BYTES);
     secp256k1_ge_from_storage(r, &s);
 }
 static void secp256k1_ge_from_bytes(secp256k1_ge *r, const unsigned char *buf) {
@@ -1058,7 +1059,7 @@ static void secp256k1_ge_from_bytes(secp256k1_ge *r, const unsigned char *buf) {
 
 SECP256K1_INLINE static void secp256k1_ge_impl_to_bytes_ext(unsigned char *data, const secp256k1_ge *ge) {
     if (ge->infinity) {
-        memset(data, 0, 64);
+        memset(data, 0, 2 * SECP256K1_FE_BYTES);
     } else {
         secp256k1_ge_to_bytes(data, ge);
     }
@@ -1069,7 +1070,7 @@ static void secp256k1_ge_to_bytes_ext(unsigned char *data, const secp256k1_ge *g
 }
 
 SECP256K1_INLINE static void secp256k1_ge_impl_from_bytes_ext(secp256k1_ge *ge, const unsigned char *data) {
-    static const unsigned char zeros[64] = { 0 };
+    static const unsigned char zeros[2 * SECP256K1_FE_BYTES] = { 0 };
     if (memcmp(data, zeros, sizeof(zeros)) == 0) {
         secp256k1_ge_set_infinity(ge);
     } else {
@@ -1100,7 +1101,7 @@ static int secp256k1_ge_parse33(secp256k1_ge *elem, const unsigned char *pub) {
 SECP256K1_INLINE static int secp256k1_ge_impl_parse_with_hybrid65(secp256k1_ge *elem, const unsigned char *pub) {
     if (pub[0] == SECP256K1_TAG_PUBKEY_UNCOMPRESSED || pub[0] == SECP256K1_TAG_PUBKEY_HYBRID_EVEN || pub[0] == SECP256K1_TAG_PUBKEY_HYBRID_ODD) {
         secp256k1_fe x, y;
-        if (!secp256k1_fe_set_b32_limit(&x, pub+1) || !secp256k1_fe_set_b32_limit(&y, pub+33)) {
+        if (!secp256k1_fe_set_b32_limit(&x, pub+1) || !secp256k1_fe_set_b32_limit(&y, pub + 1 + SECP256K1_FE_BYTES)) {
             return 0;
         }
         secp256k1_ge_set_xy(elem, &x, &y);
@@ -1157,7 +1158,7 @@ SECP256K1_INLINE static void secp256k1_ge_impl_serialize65(secp256k1_ge *elem, u
     secp256k1_fe_normalize_var(&elem->y);
     pub65[0] = SECP256K1_TAG_PUBKEY_UNCOMPRESSED;
     secp256k1_fe_get_b32(&pub65[1], &elem->x);
-    secp256k1_fe_get_b32(&pub65[33], &elem->y);
+    secp256k1_fe_get_b32(&pub65[1 + SECP256K1_FE_BYTES], &elem->y);
 }
 static void secp256k1_ge_serialize65(secp256k1_ge *elem, unsigned char *pub65) {
     SECP256K1_GE_VERIFY(elem);
@@ -1167,7 +1168,7 @@ static void secp256k1_ge_serialize65(secp256k1_ge *elem, unsigned char *pub65) {
 
 SECP256K1_INLINE static void secp256k1_ge_impl_serialize_ext33(unsigned char *out33, secp256k1_ge *ge) {
     if (ge->infinity) {
-        memset(out33, 0, 33);
+        memset(out33, 0, 1 + SECP256K1_FE_BYTES);
     } else {
         /* Serialize must succeed because the point is not at infinity */
         secp256k1_ge_serialize33(ge, out33);
@@ -1180,7 +1181,7 @@ static void secp256k1_ge_serialize_ext33(unsigned char *out33, secp256k1_ge *ge)
 }
 
 SECP256K1_INLINE static int secp256k1_ge_impl_parse_ext33(secp256k1_ge *ge, const unsigned char *in33) {
-    unsigned char zeros[33] = { 0 };
+    unsigned char zeros[1 + SECP256K1_FE_BYTES] = { 0 };
 
     if (memcmp(in33, zeros, sizeof(zeros)) == 0) {
         secp256k1_ge_set_infinity(ge);
