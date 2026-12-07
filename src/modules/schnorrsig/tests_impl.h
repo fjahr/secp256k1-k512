@@ -14,11 +14,11 @@
  * bytes) changes the hash function
  */
 static void nonce_function_bip340_bitflip(unsigned char **args, size_t n_flip, size_t n_bytes, size_t msglen, size_t algolen) {
-    unsigned char nonces[2][32];
+    unsigned char nonces[2][SECP256K1_SCALAR_BYTES];
     CHECK(nonce_function_bip340(nonces[0], args[0], msglen, args[1], args[2], args[3], algolen, args[4]) == 1);
     testrand_flip(args[n_flip], n_bytes);
     CHECK(nonce_function_bip340(nonces[1], args[0], msglen, args[1], args[2], args[3], algolen, args[4]) == 1);
-    CHECK(memcmp(nonces[0], nonces[1], 32) != 0);
+    CHECK(memcmp(nonces[0], nonces[1], SECP256K1_SCALAR_BYTES) != 0);
 }
 
 static void run_nonce_function_bip340_tests(void) {
@@ -29,12 +29,12 @@ static void run_nonce_function_bip340_tests(void) {
     unsigned char algo[] = {'B', 'I', 'P', '0', '3', '4', '0', '/', 'n', 'o', 'n', 'c', 'e'};
     size_t algolen = sizeof(algo);
     secp256k1_sha256 sha_optimized;
-    unsigned char nonce[32], nonce_z[32];
+    unsigned char nonce[SECP256K1_SCALAR_BYTES], nonce_z[SECP256K1_SCALAR_BYTES];
     unsigned char msg[32];
     size_t msglen = sizeof(msg);
-    unsigned char key[32];
-    unsigned char pk[32];
-    unsigned char aux_rand[32];
+    unsigned char key[SECP256K1_SCALAR_BYTES];
+    unsigned char pk[SECP256K1_FE_BYTES];
+    unsigned char aux_rand[SECP256K1_SCALAR_BYTES];
     unsigned char *args[5];
     int i;
 
@@ -65,14 +65,14 @@ static void run_nonce_function_bip340_tests(void) {
     args[3] = algo;
     args[4] = aux_rand;
     for (i = 0; i < COUNT; i++) {
-        nonce_function_bip340_bitflip(args, 0, 32, msglen, algolen);
-        nonce_function_bip340_bitflip(args, 1, 32, msglen, algolen);
-        nonce_function_bip340_bitflip(args, 2, 32, msglen, algolen);
-        /* Flip algo special case "BIP0340/nonce" */
+        nonce_function_bip340_bitflip(args, 0, sizeof(msg), msglen, algolen);
+        nonce_function_bip340_bitflip(args, 1, sizeof(key), msglen, algolen);
+        nonce_function_bip340_bitflip(args, 2, sizeof(pk), msglen, algolen);
+        /* Flip algo special case, the default algo */
         nonce_function_bip340_bitflip(args, 3, algolen, msglen, algolen);
         /* Flip algo again */
         nonce_function_bip340_bitflip(args, 3, algolen, msglen, algolen);
-        nonce_function_bip340_bitflip(args, 4, 32, msglen, algolen);
+        nonce_function_bip340_bitflip(args, 4, sizeof(aux_rand), msglen, algolen);
     }
 
     /* NULL algo is disallowed */
@@ -83,39 +83,39 @@ static void run_nonce_function_bip340_tests(void) {
     CHECK(nonce_function_bip340(nonce, msg, msglen, key, pk, algo, algolen, NULL) == 1);
 
     for (i = 0; i < COUNT; i++) {
-        unsigned char nonce2[32];
+        unsigned char nonce2[SECP256K1_SCALAR_BYTES];
         uint32_t offset = testrand_int(msglen - 1);
         size_t msglen_tmp = (msglen + offset) % msglen;
         size_t algolen_tmp;
 
         /* Different msglen gives different nonce */
         CHECK(nonce_function_bip340(nonce2, msg, msglen_tmp, key, pk, algo, algolen, NULL) == 1);
-        CHECK(memcmp(nonce, nonce2, 32) != 0);
+        CHECK(memcmp(nonce, nonce2, sizeof(nonce)) != 0);
 
         /* Different algolen gives different nonce */
         offset = testrand_int(algolen - 1);
         algolen_tmp = (algolen + offset) % algolen;
         CHECK(nonce_function_bip340(nonce2, msg, msglen, key, pk, algo, algolen_tmp, NULL) == 1);
-        CHECK(memcmp(nonce, nonce2, 32) != 0);
+        CHECK(memcmp(nonce, nonce2, sizeof(nonce)) != 0);
     }
 
     /* NULL aux_rand argument is allowed, and identical to passing all zero aux_rand. */
-    memset(aux_rand, 0, 32);
+    memset(aux_rand, 0, sizeof(aux_rand));
     CHECK(nonce_function_bip340(nonce_z, msg, msglen, key, pk, algo, algolen, &aux_rand) == 1);
     CHECK(nonce_function_bip340(nonce, msg, msglen, key, pk, algo, algolen, NULL) == 1);
-    CHECK(memcmp(nonce_z, nonce, 32) == 0);
+    CHECK(memcmp(nonce_z, nonce, sizeof(nonce)) == 0);
 }
 
 static void test_schnorrsig_api(void) {
-    unsigned char sk1[32];
-    unsigned char sk2[32];
-    unsigned char sk3[32];
-    unsigned char msg[32];
+    unsigned char sk1[SECP256K1_SCALAR_BYTES];
+    unsigned char sk2[SECP256K1_SCALAR_BYTES];
+    unsigned char sk3[SECP256K1_SCALAR_BYTES];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
     secp256k1_keypair keypairs[3];
     secp256k1_keypair invalid_keypair = {{ 0 }};
     secp256k1_xonly_pubkey pk[3];
     secp256k1_xonly_pubkey zero_pk;
-    unsigned char sig[64];
+    unsigned char sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
     secp256k1_schnorrsig_extraparams extraparams = SECP256K1_SCHNORRSIG_EXTRAPARAMS_INIT;
     secp256k1_schnorrsig_extraparams invalid_extraparams = {{ 0 }, NULL, NULL};
 
@@ -174,7 +174,7 @@ static void test_schnorrsig_sha256_tagged(void) {
 /* Helper function for schnorrsig_bip_vectors
  * Signs the message and checks that it's the same as expected_sig. */
 static void test_schnorrsig_bip_vectors_check_signing(const unsigned char *sk, const unsigned char *pk_serialized, const unsigned char *aux_rand, const unsigned char *msg, size_t msglen, const unsigned char *expected_sig) {
-    unsigned char sig[64];
+    unsigned char sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
     secp256k1_keypair keypair;
     secp256k1_xonly_pubkey pk, pk_expected;
 
@@ -183,11 +183,11 @@ static void test_schnorrsig_bip_vectors_check_signing(const unsigned char *sk, c
 
     CHECK(secp256k1_keypair_create(CTX, &keypair, sk));
     CHECK(secp256k1_schnorrsig_sign_custom(CTX, sig, msg, msglen, &keypair, &extraparams));
-    CHECK(memcmp(sig, expected_sig, 64) == 0);
-    if (msglen == 32) {
-        memset(sig, 0, 64);
+    CHECK(memcmp(sig, expected_sig, sizeof(sig)) == 0);
+    if (msglen == SECP256K1_SCALAR_BYTES) {
+        memset(sig, 0, sizeof(sig));
         CHECK(secp256k1_schnorrsig_sign32(CTX, sig, msg, &keypair, aux_rand));
-        CHECK(memcmp(sig, expected_sig, 64) == 0);
+        CHECK(memcmp(sig, expected_sig, sizeof(sig)) == 0);
     }
 
     CHECK(secp256k1_xonly_pubkey_parse(CTX, &pk_expected, pk_serialized));
@@ -788,7 +788,7 @@ static int nonce_function_0(unsigned char *nonce32, const unsigned char *msg, si
     (void) algolen;
     (void) data;
 
-    memset(nonce32, 0, 32);
+    memset(nonce32, 0, SECP256K1_SCALAR_BYTES);
     return 1;
 }
 
@@ -802,20 +802,20 @@ static int nonce_function_overflowing(unsigned char *nonce32, const unsigned cha
     (void) algolen;
     (void) data;
 
-    memset(nonce32, 0xFF, 32);
+    memset(nonce32, 0xFF, SECP256K1_SCALAR_BYTES);
     return 1;
 }
 
 static void test_schnorrsig_sign_internal(void) {
-    unsigned char sk[32];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
     secp256k1_xonly_pubkey pk;
     secp256k1_keypair keypair;
     const unsigned char msg[] = {'t', 'h', 'i', 's', ' ', 'i', 's', ' ', 'a', ' ', 'm', 's', 'g', ' ', 'f', 'o', 'r', ' ', 'a', ' ', 's', 'c', 'h', 'n', 'o', 'r', 'r', 's', 'i', 'g', '.', '.'};
-    unsigned char sig[64];
-    unsigned char sig2[64];
-    unsigned char zeros64[64] = { 0 };
+    unsigned char sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
+    unsigned char sig2[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
+    unsigned char zeros64[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES] = { 0 };
     secp256k1_schnorrsig_extraparams extraparams = SECP256K1_SCHNORRSIG_EXTRAPARAMS_INIT;
-    unsigned char aux_rand[32];
+    unsigned char aux_rand[SECP256K1_SCALAR_BYTES];
 
     testrand256(sk);
     testrand256(aux_rand);
@@ -877,9 +877,9 @@ static void test_schnorrsig_ctx_sha256(void) {
  * verify_batch (TODO). Then flips some bits and checks that verification now
  * fails. */
 static void test_schnorrsig_sign_verify_internal(void) {
-    unsigned char sk[32];
-    unsigned char msg[N_SIGS][32];
-    unsigned char sig[N_SIGS][64];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
+    unsigned char msg[N_SIGS][SECP256K1_SCALAR_BYTES];
+    unsigned char sig[N_SIGS][SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
     size_t i;
     secp256k1_keypair keypair;
     secp256k1_xonly_pubkey pk;
@@ -906,9 +906,9 @@ static void test_schnorrsig_sign_verify_internal(void) {
         sig[sig_idx][byte_idx] ^= xorbyte;
 
         byte_idx = testrand_bits(5);
-        sig[sig_idx][32+byte_idx] ^= xorbyte;
+        sig[sig_idx][SECP256K1_FE_BYTES+byte_idx] ^= xorbyte;
         CHECK(!secp256k1_schnorrsig_verify(CTX, sig[sig_idx], msg[sig_idx], sizeof(msg[sig_idx]), &pk));
-        sig[sig_idx][32+byte_idx] ^= xorbyte;
+        sig[sig_idx][SECP256K1_FE_BYTES+byte_idx] ^= xorbyte;
 
         byte_idx = testrand_bits(5);
         msg[sig_idx][byte_idx] ^= xorbyte;
@@ -922,15 +922,15 @@ static void test_schnorrsig_sign_verify_internal(void) {
     /* Test overflowing s */
     CHECK(secp256k1_schnorrsig_sign32(CTX, sig[0], msg[0], &keypair, NULL));
     CHECK(secp256k1_schnorrsig_verify(CTX, sig[0], msg[0], sizeof(msg[0]), &pk));
-    memset(&sig[0][32], 0xFF, 32);
+    memset(&sig[0][SECP256K1_FE_BYTES], 0xFF, SECP256K1_SCALAR_BYTES);
     CHECK(!secp256k1_schnorrsig_verify(CTX, sig[0], msg[0], sizeof(msg[0]), &pk));
 
     /* Test negative s */
     CHECK(secp256k1_schnorrsig_sign32(CTX, sig[0], msg[0], &keypair, NULL));
     CHECK(secp256k1_schnorrsig_verify(CTX, sig[0], msg[0], sizeof(msg[0]), &pk));
-    secp256k1_scalar_set_b32(&s, &sig[0][32], NULL);
+    secp256k1_scalar_set_b32(&s, &sig[0][SECP256K1_FE_BYTES], NULL);
     secp256k1_scalar_negate(&s, &s);
-    secp256k1_scalar_get_b32(&sig[0][32], &s);
+    secp256k1_scalar_get_b32(&sig[0][SECP256K1_FE_BYTES], &s);
     CHECK(!secp256k1_schnorrsig_verify(CTX, sig[0], msg[0], sizeof(msg[0]), &pk));
 
     /* The empty message can be signed & verified */
@@ -954,16 +954,16 @@ static void test_schnorrsig_sign_verify_internal(void) {
 #undef N_SIGS
 
 static void test_schnorrsig_taproot(void) {
-    unsigned char sk[32];
+    unsigned char sk[SECP256K1_SCALAR_BYTES];
     secp256k1_keypair keypair;
     secp256k1_xonly_pubkey internal_pk;
-    unsigned char internal_pk_bytes[32];
+    unsigned char internal_pk_bytes[SECP256K1_FE_BYTES];
     secp256k1_xonly_pubkey output_pk;
-    unsigned char output_pk_bytes[32];
-    unsigned char tweak[32];
+    unsigned char output_pk_bytes[SECP256K1_FE_BYTES];
+    unsigned char tweak[SECP256K1_SCALAR_BYTES];
     int pk_parity;
-    unsigned char msg[32];
-    unsigned char sig[64];
+    unsigned char msg[SECP256K1_SCALAR_BYTES];
+    unsigned char sig[SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
 
     /* Create output key */
     testrand256(sk);
