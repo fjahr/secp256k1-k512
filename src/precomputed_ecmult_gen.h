@@ -15,6 +15,12 @@ extern "C" {
 #include "ecmult_gen.h"
 #include "util_local_visibility.h"
 
+#if SECP256K1_CURVE_BITS == 512
+/* The table of the 512-bit curve has a symbol name of its own, so that a
+ * program can link static libraries for both curves. */
+#define secp256k1_ecmult_gen_prec_table secp256k1_ecmult_gen_prec_table_k512
+#endif
+
 #ifdef EXHAUSTIVE_TEST_ORDER
 static secp256k1_ge_storage secp256k1_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS];
 #else
