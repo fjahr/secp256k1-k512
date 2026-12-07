@@ -474,13 +474,16 @@ void ellswift_xdh_ctx_sha256_tests(void) {
 void ellswift_hash_init_tests(void) {
     secp256k1_sha256 sha_optimized;
     const secp256k1_hash_ctx *hash_ctx = &CTX->hash_ctx;
+#if SECP256K1_CURVE_BITS == 256
     /* "secp256k1_ellswift_encode" */
     static const unsigned char encode_tag[] = {'s', 'e', 'c', 'p', '2', '5', '6', 'k', '1', '_', 'e', 'l', 'l', 's', 'w', 'i', 'f', 't', '_', 'e', 'n', 'c', 'o', 'd', 'e'};
     /* "secp256k1_ellswift_create" */
     static const unsigned char create_tag[] = {'s', 'e', 'c', 'p', '2', '5', '6', 'k', '1', '_', 'e', 'l', 'l', 's', 'w', 'i', 'f', 't', '_', 'c', 'r', 'e', 'a', 't', 'e'};
+#endif
     /* "bip324_ellswift_xonly_ecdh" */
     static const unsigned char bip324_tag[] = {'b', 'i', 'p', '3', '2', '4', '_', 'e', 'l', 'l', 's', 'w', 'i', 'f', 't', '_', 'x', 'o', 'n', 'l', 'y', '_', 'e', 'c', 'd', 'h'};
 
+#if SECP256K1_CURVE_BITS == 256
     /* Check that hash initialized by
      * secp256k1_ellswift_sha256_init_encode has the expected
      * state. */
@@ -492,6 +495,7 @@ void ellswift_hash_init_tests(void) {
      * state. */
     secp256k1_ellswift_sha256_init_create(&sha_optimized);
     test_sha256_tag_midstate(hash_ctx, &sha_optimized, create_tag, sizeof(create_tag));
+#endif
 
     /* Check that hash initialized by
      * secp256k1_ellswift_sha256_init_bip324 has the expected
