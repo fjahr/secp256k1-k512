@@ -12,7 +12,7 @@
 #include "field.h"
 #include "modinv64_9x62_impl.h"
 
-#include "field_5x52_int128_impl.h"
+#include "field_10x52_int128_impl.h"
 
 #ifdef VERIFY
 static void secp256k1_fe_impl_verify(const secp256k1_fe *a) {
