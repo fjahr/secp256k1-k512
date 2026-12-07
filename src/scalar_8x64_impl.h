@@ -9,7 +9,7 @@
 
 #include "checkmem.h"
 #include "int128.h"
-#include "modinv64_impl.h"
+#include "modinv64_9x62_impl.h"
 #include "util.h"
 
 /* Limbs of the order of the 512-bit curve. */
@@ -787,40 +787,54 @@ static SECP256K1_INLINE void secp256k1_scalar_cmov(secp256k1_scalar *r, const se
 }
 
 static void secp256k1_scalar_from_signed62(secp256k1_scalar *r, const secp256k1_modinv64_signed62 *a) {
-    const uint64_t a0 = a->v[0], a1 = a->v[1], a2 = a->v[2], a3 = a->v[3], a4 = a->v[4];
+    const uint64_t a0 = a->v[0], a1 = a->v[1], a2 = a->v[2], a3 = a->v[3], a4 = a->v[4],
+                   a5 = a->v[5], a6 = a->v[6], a7 = a->v[7], a8 = a->v[8];
 
     /* The output from secp256k1_modinv64{_var} should be normalized to range [0,modulus), and
-     * have limbs in [0,2^62). The modulus is < 2^256, so the top limb must be below 2^(256-62*4).
+     * have limbs in [0,2^62). The modulus is < 2^512, so the top limb must be below 2^(512-62*8).
      */
     VERIFY_CHECK(a0 >> 62 == 0);
     VERIFY_CHECK(a1 >> 62 == 0);
     VERIFY_CHECK(a2 >> 62 == 0);
     VERIFY_CHECK(a3 >> 62 == 0);
-    VERIFY_CHECK(a4 >> 8 == 0);
+    VERIFY_CHECK(a4 >> 62 == 0);
+    VERIFY_CHECK(a5 >> 62 == 0);
+    VERIFY_CHECK(a6 >> 62 == 0);
+    VERIFY_CHECK(a7 >> 62 == 0);
+    VERIFY_CHECK(a8 >> 16 == 0);
 
-    r->d[0] = a0      | a1 << 62;
-    r->d[1] = a1 >> 2 | a2 << 60;
-    r->d[2] = a2 >> 4 | a3 << 58;
-    r->d[3] = a3 >> 6 | a4 << 56;
+    r->d[0] = a0       | a1 << 62;
+    r->d[1] = a1 >>  2 | a2 << 60;
+    r->d[2] = a2 >>  4 | a3 << 58;
+    r->d[3] = a3 >>  6 | a4 << 56;
+    r->d[4] = a4 >>  8 | a5 << 54;
+    r->d[5] = a5 >> 10 | a6 << 52;
+    r->d[6] = a6 >> 12 | a7 << 50;
+    r->d[7] = a7 >> 14 | a8 << 48;
 
     SECP256K1_SCALAR_VERIFY(r);
 }
 
 static void secp256k1_scalar_to_signed62(secp256k1_modinv64_signed62 *r, const secp256k1_scalar *a) {
     const uint64_t M62 = UINT64_MAX >> 2;
-    const uint64_t a0 = a->d[0], a1 = a->d[1], a2 = a->d[2], a3 = a->d[3];
+    const uint64_t a0 = a->d[0], a1 = a->d[1], a2 = a->d[2], a3 = a->d[3],
+                   a4 = a->d[4], a5 = a->d[5], a6 = a->d[6], a7 = a->d[7];
     SECP256K1_SCALAR_VERIFY(a);
 
     r->v[0] =  a0                   & M62;
     r->v[1] = (a0 >> 62 | a1 <<  2) & M62;
     r->v[2] = (a1 >> 60 | a2 <<  4) & M62;
     r->v[3] = (a2 >> 58 | a3 <<  6) & M62;
-    r->v[4] =  a3 >> 56;
+    r->v[4] = (a3 >> 56 | a4 <<  8) & M62;
+    r->v[5] = (a4 >> 54 | a5 << 10) & M62;
+    r->v[6] = (a5 >> 52 | a6 << 12) & M62;
+    r->v[7] = (a6 >> 50 | a7 << 14) & M62;
+    r->v[8] =  a7 >> 48;
 }
 
 static const secp256k1_modinv64_modinfo secp256k1_const_modinfo_scalar = {
-    {{0x3FD25E8CD0364141LL, 0x2ABB739ABD2280EELL, -0x15LL, 0, 256}},
-    0x34F20099AA774EC1LL
+    {{0x06D52C874FA9B077LL, 0x180B5A2AA6A30466LL, 0x3E2F922D0C8587E7LL, 0x09E5337F3DD1D7FFLL, -0x123LL, 0, 0, 0, 65536}},
+    0x2F0846327AFB2947LL
 };
 
 static void secp256k1_scalar_inverse(secp256k1_scalar *r, const secp256k1_scalar *x) {
