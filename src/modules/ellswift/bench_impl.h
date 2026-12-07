@@ -11,13 +11,13 @@
 typedef struct {
     secp256k1_context *ctx;
     secp256k1_pubkey point[256];
-    unsigned char rnd64[64];
+    unsigned char rnd64[2 * SECP256K1_FE_BYTES];
 } bench_ellswift_data;
 
 static void bench_ellswift_setup(void *arg) {
     int i;
     bench_ellswift_data *data = (bench_ellswift_data*)arg;
-    static const unsigned char init[64] = {
+    static const unsigned char init[2 * SECP256K1_FE_BYTES] = {
         0x78, 0x1f, 0xb7, 0xd4, 0x67, 0x7f, 0x08, 0x68,
         0xdb, 0xe3, 0x1d, 0x7f, 0x1b, 0xb0, 0xf6, 0x9e,
         0x0a, 0x64, 0xca, 0x32, 0x9e, 0xc6, 0x20, 0x79,
@@ -27,11 +27,11 @@ static void bench_ellswift_setup(void *arg) {
         0x48, 0x51, 0x1e, 0xd4, 0x16, 0xfd, 0x42, 0x85,
         0x62, 0xc9, 0x02, 0xf9, 0x89, 0x84, 0xff, 0xdc
     };
-    memcpy(data->rnd64, init, 64);
+    memcpy(data->rnd64, init, sizeof(init));
     for (i = 0; i < 256; ++i) {
         int j;
         CHECK(secp256k1_ellswift_decode(data->ctx, &data->point[i], data->rnd64));
-        for (j = 0; j < 64; ++j) {
+        for (j = 0; j < 2 * SECP256K1_FE_BYTES; ++j) {
             data->rnd64[j] += 1;
         }
     }
@@ -52,9 +52,9 @@ static void bench_ellswift_create(void *arg, int iters) {
     bench_ellswift_data *data = (bench_ellswift_data*)arg;
 
     for (i = 0; i < iters; i++) {
-        unsigned char buf[64];
-        CHECK(secp256k1_ellswift_create(data->ctx, buf, data->rnd64, data->rnd64 + 32));
-        memcpy(data->rnd64, buf, 64);
+        unsigned char buf[2 * SECP256K1_FE_BYTES];
+        CHECK(secp256k1_ellswift_create(data->ctx, buf, data->rnd64, data->rnd64 + SECP256K1_SCALAR_BYTES));
+        memcpy(data->rnd64, buf, sizeof(buf));
     }
 }
 
@@ -66,7 +66,7 @@ static void bench_ellswift_decode(void *arg, int iters) {
 
     for (i = 0; i < iters; i++) {
         CHECK(secp256k1_ellswift_decode(data->ctx, &out, data->rnd64) == 1);
-        len = 33;
+        len = SECP256K1_FE_BYTES + 1;
         CHECK(secp256k1_ec_pubkey_serialize(data->ctx, data->rnd64 + (i % 32), &len, &out, SECP256K1_EC_COMPRESSED));
     }
 }

@@ -25,12 +25,12 @@
 int main(void) {
     secp256k1_context* ctx;
     unsigned char randomize[32];
-    unsigned char auxrand1[32];
-    unsigned char auxrand2[32];
-    unsigned char seckey1[32];
-    unsigned char seckey2[32];
-    unsigned char ellswift_pubkey1[64];
-    unsigned char ellswift_pubkey2[64];
+    unsigned char auxrand1[SECP256K1_CURVE_BITS / 8];
+    unsigned char auxrand2[SECP256K1_CURVE_BITS / 8];
+    unsigned char seckey1[SECP256K1_CURVE_BITS / 8];
+    unsigned char seckey2[SECP256K1_CURVE_BITS / 8];
+    unsigned char ellswift_pubkey1[SECP256K1_CURVE_BITS / 4];
+    unsigned char ellswift_pubkey2[SECP256K1_CURVE_BITS / 4];
     unsigned char shared_secret1[32];
     unsigned char shared_secret2[32];
     int return_val;

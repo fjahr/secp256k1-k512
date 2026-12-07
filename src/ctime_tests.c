@@ -119,7 +119,7 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
     unsigned char aux_rand[SECP256K1_CURVE_BITS / 8] = { 0 };
 #endif
 #ifdef ENABLE_MODULE_ELLSWIFT
-    unsigned char ellswift[64];
+    unsigned char ellswift[SECP256K1_CURVE_BITS / 4];
     static const unsigned char prefix[64] = {'t', 'e', 's', 't'};
 #endif
 #ifdef ENABLE_MODULE_SILENTPAYMENTS
@@ -320,24 +320,24 @@ static void run_tests(secp256k1_context *ctx, unsigned char *key) {
 #endif
 
 #ifdef ENABLE_MODULE_ELLSWIFT
-    SECP256K1_CHECKMEM_UNDEFINE(key, 32);
+    SECP256K1_CHECKMEM_UNDEFINE(key, SECP256K1_CURVE_BITS / 8);
     ret = secp256k1_ellswift_create(ctx, ellswift, key, NULL);
     SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
     CHECK(ret == 1);
 
-    SECP256K1_CHECKMEM_UNDEFINE(key, 32);
+    SECP256K1_CHECKMEM_UNDEFINE(key, SECP256K1_CURVE_BITS / 8);
     ret = secp256k1_ellswift_create(ctx, ellswift, key, ellswift);
     SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
     CHECK(ret == 1);
 
     for (i = 0; i < 2; i++) {
-        SECP256K1_CHECKMEM_UNDEFINE(key, 32);
+        SECP256K1_CHECKMEM_UNDEFINE(key, SECP256K1_CURVE_BITS / 8);
         SECP256K1_CHECKMEM_DEFINE(&ellswift, sizeof(ellswift));
         ret = secp256k1_ellswift_xdh(ctx, msg, ellswift, ellswift, key, i, secp256k1_ellswift_xdh_hash_function_bip324, NULL);
         SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
         CHECK(ret == 1);
 
-        SECP256K1_CHECKMEM_UNDEFINE(key, 32);
+        SECP256K1_CHECKMEM_UNDEFINE(key, SECP256K1_CURVE_BITS / 8);
         SECP256K1_CHECKMEM_DEFINE(&ellswift, sizeof(ellswift));
         ret = secp256k1_ellswift_xdh(ctx, msg, ellswift, ellswift, key, i, secp256k1_ellswift_xdh_hash_function_prefix, (void *)prefix);
         SECP256K1_CHECKMEM_DEFINE(&ret, sizeof(ret));
