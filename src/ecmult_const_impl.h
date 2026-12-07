@@ -18,6 +18,8 @@
  * z-ratio tracking) */
 #  if EXHAUSTIVE_TEST_ORDER == 199
 #    define ECMULT_CONST_GROUP_SIZE 4
+#  elif EXHAUSTIVE_TEST_ORDER == 61
+#    define ECMULT_CONST_GROUP_SIZE 4
 #  elif EXHAUSTIVE_TEST_ORDER == 13
 #    define ECMULT_CONST_GROUP_SIZE 3
 #  elif EXHAUSTIVE_TEST_ORDER == 7
@@ -104,7 +106,9 @@ static void secp256k1_ecmult_const_odd_multiples_table_globalz(secp256k1_ge *pre
 /* For K as defined in the comment of secp256k1_ecmult_const, we have several precomputed
  * formulas/constants.
  * - in exhaustive test mode, we give an explicit expression to compute it at compile time: */
-#ifdef EXHAUSTIVE_TEST_ORDER
+#if defined(EXHAUSTIVE_TEST_ORDER) && SECP256K1_CURVE_BITS == 512
+static const secp256k1_scalar secp256k1_ecmult_const_K = ((SECP256K1_SCALAR_CONST16(0, 0, 0, 0, 0, 0, 0, (1U << (ECMULT_CONST_BITS - 256)) - 2U, 0, 0, 0, 0, 0, 0, 0, 0) + EXHAUSTIVE_TEST_ORDER - 1U) * (1U + EXHAUSTIVE_TEST_LAMBDA)) % EXHAUSTIVE_TEST_ORDER;
+#elif defined(EXHAUSTIVE_TEST_ORDER)
 static const secp256k1_scalar secp256k1_ecmult_const_K = ((SECP256K1_SCALAR_CONST(0, 0, 0, (1U << (ECMULT_CONST_BITS - 128)) - 2U, 0, 0, 0, 0) + EXHAUSTIVE_TEST_ORDER - 1U) * (1U + EXHAUSTIVE_TEST_LAMBDA)) % EXHAUSTIVE_TEST_ORDER;
 /* - for the real secp256k1 group we have constants for various ECMULT_CONST_BITS values. */
 #elif ECMULT_CONST_BITS == 129

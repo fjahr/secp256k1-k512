@@ -48,6 +48,10 @@
 #    define COMB_RANGE 4
 #    define COMB_BLOCKS 1
 #    define COMB_TEETH 2
+#  elif EXHAUSTIVE_TEST_ORDER == 61
+#    define COMB_RANGE 6
+#    define COMB_BLOCKS 1
+#    define COMB_TEETH 3
 #  elif EXHAUSTIVE_TEST_ORDER == 199
 #    define COMB_RANGE 8
 #    define COMB_BLOCKS 2

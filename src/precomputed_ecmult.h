@@ -20,6 +20,8 @@ extern "C" {
 #        define WINDOW_G 3
 #    elif EXHAUSTIVE_TEST_ORDER == 13
 #        define WINDOW_G 4
+#    elif EXHAUSTIVE_TEST_ORDER == 61
+#        define WINDOW_G 6
 #    elif EXHAUSTIVE_TEST_ORDER == 199
 #        define WINDOW_G 8
 #    else

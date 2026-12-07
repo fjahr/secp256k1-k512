@@ -13,8 +13,13 @@
 #define EXHAUSTIVE_TEST_ORDER 13
 #endif
 
+#if SECP256K1_CURVE_BITS == 512
+/* These values of B are all values in [1, 8] that result in a curve with even order over the 512-bit field. */
+#define EXHAUSTIVE_TEST_CURVE_HAS_EVEN_ORDER (SECP256K1_B == 1 || SECP256K1_B == 2 || SECP256K1_B == 3 || SECP256K1_B == 4 || SECP256K1_B == 6 || SECP256K1_B == 8)
+#else
 /* These values of B are all values in [1, 8] that result in a curve with even order. */
 #define EXHAUSTIVE_TEST_CURVE_HAS_EVEN_ORDER (SECP256K1_B == 1 || SECP256K1_B == 6 || SECP256K1_B == 8)
+#endif
 
 #ifdef USE_EXTERNAL_DEFAULT_CALLBACKS
     #pragma message("Ignoring USE_EXTERNAL_CALLBACKS in exhaustive_tests.")
