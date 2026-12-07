@@ -29,6 +29,7 @@ env:
   ECMULTGENKB: 86
   ASM: 'no'
   WIDEMUL: 'auto'
+  CURVEBITS: 256
   WITH_VALGRIND: 'yes'
   EXTRAFLAGS:
   ### secp256k1 modules
@@ -117,6 +118,8 @@ jobs:
           - env_vars: { MUSIG: 'no' }
           - env_vars: { ELLSWIFT: 'no' }
           - env_vars: { SILENTPAYMENTS: 'no' }
+          - env_vars: { CURVEBITS: 512 }
+          - env_vars: { CURVEBITS: 512, WIDEMUL: 'int128_struct' }
         cc:
           - 'gcc'
           - 'clang'
@@ -352,7 +355,7 @@ jobs:
       - *PRINT_LOGS
 
   exhaustive_debian:
-    name: "Exhaustive tests, group order ${{ matrix.configuration.env_vars.EXHAUSTIVE_TEST_ORDER }}"
+    name: "Exhaustive tests, group order ${{ matrix.configuration.env_vars.EXHAUSTIVE_TEST_ORDER }}${{ matrix.configuration.env_vars.CURVEBITS == 512 && ', 512-bit field' || '' }}"
     runs-on: ubuntu-latest
     needs: docker_cache
 
@@ -363,6 +366,9 @@ jobs:
           - env_vars: { EXHAUSTIVE_TEST_ORDER: 7 }
           # A full run takes weeks: run one part in 20000.
           - env_vars: { EXHAUSTIVE_TEST_ORDER: 199, EXHAUSTIVE_TEST_ARGS: '2 00000000000000000000000000000000 20000 0' }
+          - env_vars: { CURVEBITS: 512, EXHAUSTIVE_TEST_ORDER: 7 }
+          # A full run takes hours: run one part in 128.
+          - env_vars: { CURVEBITS: 512, EXHAUSTIVE_TEST_ORDER: 61, EXHAUSTIVE_TEST_ARGS: '2 00000000000000000000000000000000 128 0' }
 
     env:
       CC: 'gcc'
