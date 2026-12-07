@@ -9,7 +9,11 @@
 #include "../../../include/secp256k1_silentpayments.h"
 #include "../../unit_test.h"
 #include "../../util.h"
+#if SECP256K1_CURVE_BITS == 512
+#include "../../../src/modules/silentpayments/vectors_k512.h"
+#else
 #include "../../../src/modules/silentpayments/vectors.h"
+#endif
 
 /** Constants
  *
@@ -26,6 +30,13 @@
  *  The values themselves are not important.
  */
 static unsigned char MALFORMED_SECKEY[SECP256K1_SCALAR_BYTES] = { 0x00 };
+#if SECP256K1_CURVE_BITS == 512
+static unsigned char BOB_ADDRESS[2][SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_SILENTPAYMENTS_BOB_ADDRESS;
+static unsigned char CAROL_ADDRESS[2][SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_SILENTPAYMENTS_CAROL_ADDRESS;
+static unsigned char BOB_OUTPUT[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_BOB_OUTPUT;
+static unsigned char CAROL_OUTPUT_ONE[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_CAROL_OUTPUT_ONE;
+static unsigned char CAROL_OUTPUT_TWO[SECP256K1_FE_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_CAROL_OUTPUT_TWO;
+#else
 static unsigned char BOB_ADDRESS[2][33] = {
     {
         0x02, 0x15, 0x40, 0xae, 0xa8, 0x97, 0x54, 0x7a,
@@ -76,12 +87,17 @@ static unsigned char CAROL_OUTPUT_TWO[32] = {
     0x20, 0x65, 0x20, 0xd7, 0x11, 0x6f, 0xb7, 0x91,
     0xee, 0x74, 0x54, 0xa2, 0xfc, 0x22, 0x79, 0xf4
 };
+#endif
 static unsigned char SMALLEST_OUTPOINT[36] = {
     0x16, 0x9e, 0x1e, 0x83, 0xe9, 0x30, 0x85, 0x33, 0x91,
     0xbc, 0x6f, 0x35, 0xf6, 0x05, 0xc6, 0x75, 0x4c, 0xfe,
     0xad, 0x57, 0xcf, 0x83, 0x87, 0x63, 0x9d, 0x3b, 0x40,
     0x96, 0xc5, 0x4f, 0x18, 0xf4, 0x00, 0x00, 0x00, 0x00
 };
+#if SECP256K1_CURVE_BITS == 512
+static unsigned char ALICE_SECKEY[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_ALICE_SECKEY;
+static unsigned char OUTPUT_TWEAK[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_OUTPUT_TWEAK;
+#else
 static unsigned char ALICE_SECKEY[32] = {
     0xea, 0xdc, 0x78, 0x16, 0x5f, 0xf1, 0xf8, 0xea,
     0x94, 0xad, 0x7c, 0xfd, 0xc5, 0x49, 0x90, 0x73,
@@ -94,6 +110,7 @@ static unsigned char OUTPUT_TWEAK[32] = {
     0xae, 0xa0, 0x45, 0x07, 0x63, 0xf1, 0xf6, 0x22,
     0xfa, 0x87, 0xc2, 0x4c, 0x7d, 0x80, 0x58, 0x62
 };
+#endif
 
 struct label_cache_entry {
     unsigned char label[SECP256K1_FE_BYTES + 1];
@@ -368,12 +385,16 @@ static void test_send_api(void) {
         r[1].scan_pubkey = tmp;
     }
     {
+#if SECP256K1_CURVE_BITS == 512
+        unsigned char malformed_spend_key[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_BOB_OUTPUT_TWEAK;
+#else
         unsigned char malformed_spend_key[32] = {
                 0x83, 0xe1, 0x79, 0xdf, 0x51, 0xbb, 0xc9, 0x6f,
                 0xfb, 0x59, 0xb6, 0x2e, 0x57, 0xcf, 0x4e, 0x54,
                 0x71, 0x79, 0x04, 0x9c, 0x01, 0x47, 0x00, 0xfe,
                 0x52, 0xef, 0x5f, 0x53, 0x76, 0x39, 0xec, 0xe0
         };
+#endif
         secp256k1_pubkey neg_spend_pubkey;
         CHECK(secp256k1_ec_pubkey_create(CTX, &neg_spend_pubkey, malformed_spend_key));
         CHECK(secp256k1_ec_pubkey_negate(CTX, &neg_spend_pubkey));
@@ -449,6 +470,9 @@ static void test_label_api(void) {
     secp256k1_pubkey s, ls, e;   /* spend pk, labeled spend pk, expected labeled spend pk */
     unsigned char lt[SECP256K1_SCALAR_BYTES]; /* label tweak */
     unsigned char label_ser[SECP256K1_FE_BYTES + 1]; /* serialized label */
+#if SECP256K1_CURVE_BITS == 512
+    const unsigned char expected[SECP256K1_FE_BYTES + 1] = SECP256K1_TESTS_K512_SILENTPAYMENTS_LABELED_SPEND_PUBKEY;
+#else
     const unsigned char expected[33] = {
         0x03, 0xdc, 0x7f, 0x09, 0x9a, 0xbe, 0x95, 0x7a,
         0x58, 0x43, 0xd2, 0xb6, 0xbb, 0x35, 0x79, 0x61,
@@ -456,6 +480,7 @@ static void test_label_api(void) {
         0x46, 0x38, 0x60, 0x28, 0xa8, 0x1a, 0x77, 0xd4,
         0x91
     };
+#endif
 
     /* Create a label and labeled spend public key, verify we get the expected result */
     CHECK(secp256k1_ec_pubkey_parse(CTX, &s, BOB_ADDRESS[1], SECP256K1_FE_BYTES + 1));
@@ -930,6 +955,10 @@ void run_silentpayments_test_vector_receive(const struct bip352_test_vector *tes
         /* compare expected and scanned outputs (including calculated seckey tweaks and signatures) */
 #ifdef ENABLE_MODULE_SCHNORRSIG
         static unsigned char found_signatures[MAX_OUTPUTS_PER_TEST_CASE][SECP256K1_FE_BYTES + SECP256K1_SCALAR_BYTES];
+#if SECP256K1_CURVE_BITS == 512
+        static unsigned char MSG32[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_MSG;
+        static unsigned char AUX32[SECP256K1_SCALAR_BYTES] = SECP256K1_TESTS_K512_SILENTPAYMENTS_AUX;
+#else
         /* sha256("message") */
         static unsigned char MSG32[32] = {
             0xab,0x53,0x0a,0x13,0xe4,0x59,0x14,0x98,
@@ -944,6 +973,7 @@ void run_silentpayments_test_vector_receive(const struct bip352_test_vector *tes
             0x83,0xfd,0x92,0x48,0xc0,0x57,0xd2,0x86,
             0x07,0xa2,0x15,0xf4,0x0b,0x0a,0x3e,0xcc
         };
+#endif
         for (i = 0; i < n_found; i++) {
             unsigned char full_seckey[SECP256K1_SCALAR_BYTES];
             secp256k1_keypair keypair;

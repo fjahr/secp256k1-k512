@@ -6,10 +6,6 @@
 #ifndef SECP256K1_MODULE_SILENTPAYMENTS_MAIN_H
 #define SECP256K1_MODULE_SILENTPAYMENTS_MAIN_H
 
-#if SECP256K1_CURVE_BITS != 256
-#error "The silentpayments module is not implemented for this curve yet"
-#endif
-
 #include "../../../include/secp256k1.h"
 #include "../../../include/secp256k1_extrakeys.h"
 #include "../../../include/secp256k1_silentpayments.h"
@@ -21,6 +17,10 @@
 #include "../../group.h"
 #include "../../hash.h"
 #include "../../hsort.h"
+
+#if SECP256K1_CURVE_BITS == 512
+#include "main_k512_impl.h"
+#endif
 
 /** magic bytes for ensuring prevouts_summary objects were initialized correctly. */
 static const unsigned char secp256k1_silentpayments_prevouts_summary_magic[4] = { 0xa7, 0x1c, 0xd3, 0x5e };
@@ -57,6 +57,7 @@ static void secp256k1_silentpayments_recipient_sort(const secp256k1_context* ctx
     #endif
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /** Set hash state to the BIP340 tagged hash midstate for "BIP0352/Inputs". */
 static void secp256k1_silentpayments_sha256_init_inputs(secp256k1_sha256* hash) {
     static const uint32_t midstate[8] = {
@@ -65,6 +66,7 @@ static void secp256k1_silentpayments_sha256_init_inputs(secp256k1_sha256* hash) 
     };
     secp256k1_sha256_initialize_midstate(hash, 64, midstate);
 }
+#endif
 
 /** Callers must ensure that pubkey_sum is not the point at infinity before calling this function. */
 static int secp256k1_silentpayments_calculate_input_hash_scalar(const secp256k1_hash_ctx *hash_ctx, secp256k1_scalar *input_hash_scalar, const unsigned char *outpoint_smallest36, secp256k1_ge *pubkey_sum) {
@@ -107,6 +109,7 @@ static void secp256k1_silentpayments_create_shared_secret(unsigned char *shared_
     secp256k1_ge_clear(&ss);
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /** Set hash state to the BIP340 tagged hash midstate for "BIP0352/SharedSecret". */
 static void secp256k1_silentpayments_sha256_init_sharedsecret(secp256k1_sha256* hash) {
     static const uint32_t midstate[8] = {
@@ -115,6 +118,7 @@ static void secp256k1_silentpayments_sha256_init_sharedsecret(secp256k1_sha256* 
     };
     secp256k1_sha256_initialize_midstate(hash, 64, midstate);
 }
+#endif
 
 static int secp256k1_silentpayments_create_output_tweak(const secp256k1_context *ctx, secp256k1_scalar *t_k_scalar, const unsigned char *shared_secret33, uint32_t k) {
     const secp256k1_hash_ctx *hash_ctx = &ctx->hash_ctx;
@@ -332,6 +336,7 @@ int secp256k1_silentpayments_sender_create_outputs(
     return 1;
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /** Set hash state to the BIP340 tagged hash midstate for "BIP0352/Label". */
 static void secp256k1_silentpayments_sha256_init_label(secp256k1_sha256* hash) {
     static const uint32_t midstate[8] = {
@@ -340,6 +345,7 @@ static void secp256k1_silentpayments_sha256_init_label(secp256k1_sha256* hash) {
     };
     secp256k1_sha256_initialize_midstate(hash, 64, midstate);
 }
+#endif
 
 static const unsigned char secp256k1_silentpayments_label_magic[4] = { 0x27, 0x9d, 0x44, 0xba };
 
