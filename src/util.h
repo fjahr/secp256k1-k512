@@ -351,6 +351,16 @@ static SECP256K1_INLINE void secp256k1_int_cmov(int *r, const int *a, int flag) 
 #if SECP256K1_CURVE_BITS != 256 && SECP256K1_CURVE_BITS != 512
 # error "SECP256K1_CURVE_BITS must be 256 or 512"
 #endif
+#if SECP256K1_CURVE_BITS == 512 && !defined(SECP256K1_WIDEMUL_INT128)
+/* The 512-bit curve has no arithmetic on 32-bit limbs. Without a 128-bit
+ * integer type it uses int128_struct, which multiplies with 32x32->64. */
+# if defined(USE_FORCE_WIDEMUL_INT64)
+#  error "The 512-bit curve has no int64 based arithmetic. Use int128_struct."
+# endif
+# undef SECP256K1_WIDEMUL_INT64
+# define SECP256K1_WIDEMUL_INT128 1
+# define SECP256K1_INT128_STRUCT 1
+#endif
 
 /* The length in bytes of a serialized field element. */
 #define SECP256K1_FE_BYTES (SECP256K1_CURVE_BITS / 8)
