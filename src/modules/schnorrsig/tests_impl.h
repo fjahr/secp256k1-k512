@@ -22,13 +22,17 @@ static void nonce_function_bip340_bitflip(unsigned char **args, size_t n_flip, s
 }
 
 static void run_nonce_function_bip340_tests(void) {
+#if SECP256K1_CURVE_BITS == 256
     /* "BIP0340/nonce" */
     static const unsigned char tag[] = {'B', 'I', 'P', '0', '3', '4', '0', '/', 'n', 'o', 'n', 'c', 'e'};
     /* "BIP0340/aux" */
     static const unsigned char aux_tag[] = {'B', 'I', 'P', '0', '3', '4', '0', '/', 'a', 'u', 'x'};
+#endif
     unsigned char algo[] = {'B', 'I', 'P', '0', '3', '4', '0', '/', 'n', 'o', 'n', 'c', 'e'};
     size_t algolen = sizeof(algo);
+#if SECP256K1_CURVE_BITS == 256
     secp256k1_sha256 sha_optimized;
+#endif
     unsigned char nonce[SECP256K1_SCALAR_BYTES], nonce_z[SECP256K1_SCALAR_BYTES];
     unsigned char msg[32];
     size_t msglen = sizeof(msg);
@@ -38,6 +42,7 @@ static void run_nonce_function_bip340_tests(void) {
     unsigned char *args[5];
     int i;
 
+#if SECP256K1_CURVE_BITS == 256
     const secp256k1_hash_ctx *hash_ctx = &CTX->hash_ctx;
 
     /* Check that hash initialized by
@@ -52,6 +57,7 @@ static void run_nonce_function_bip340_tests(void) {
     * state. */
     secp256k1_nonce_function_bip340_sha256_tagged_aux(&sha_optimized);
     test_sha256_tag_midstate(hash_ctx, &sha_optimized, aux_tag, sizeof(aux_tag));
+#endif
 
     testrand256(msg);
     testrand_bytes(key, sizeof(key));
@@ -158,6 +164,7 @@ static void test_schnorrsig_api(void) {
     CHECK_ILLEGAL(CTX, secp256k1_schnorrsig_verify(CTX, sig, msg, sizeof(msg), &zero_pk));
 }
 
+#if SECP256K1_CURVE_BITS == 256
 /* Checks that hash initialized by secp256k1_schnorrsig_sha256_tagged has the
  * expected state. */
 static void test_schnorrsig_sha256_tagged(void) {
@@ -170,6 +177,7 @@ static void test_schnorrsig_sha256_tagged(void) {
     secp256k1_schnorrsig_sha256_tagged(&sha_optimized);
     test_sha256_eq(&sha, &sha_optimized);
 }
+#endif
 
 /* Helper function for schnorrsig_bip_vectors
  * Signs the message and checks that it's the same as expected_sig. */
@@ -849,6 +857,7 @@ static void test_schnorrsig_sign_internal(void) {
     CHECK(memcmp(sig, sig2, sizeof(sig)) == 0);
 }
 
+#if SECP256K1_CURVE_BITS == 256
 DEFINE_SHA256_TRANSFORM_PROBE(sha256_schnorrsig)
 static void test_schnorrsig_ctx_sha256(void) {
     /* Check ctx-provided SHA256 compression override takes effect */
@@ -871,6 +880,7 @@ static void test_schnorrsig_ctx_sha256(void) {
 
     secp256k1_context_destroy(ctx);
 }
+#endif
 
 #define N_SIGS 3
 /* Creates N_SIGS valid signatures and verifies them with verify and
@@ -996,12 +1006,16 @@ REPEAT_TEST(test_schnorrsig_sign_verify)
 static const struct tf_test_entry tests_schnorrsig[] = {
     CASE(nonce_function_bip340_tests),
     CASE1(test_schnorrsig_api),
+#if SECP256K1_CURVE_BITS == 256
     CASE1(test_schnorrsig_sha256_tagged),
+#endif
     CASE1(test_schnorrsig_bip_vectors),
     CASE1(test_schnorrsig_sign),
     CASE1(test_schnorrsig_sign_verify),
     CASE1(test_schnorrsig_taproot),
+#if SECP256K1_CURVE_BITS == 256
     CASE1(test_schnorrsig_ctx_sha256),
+#endif
 };
 
 #endif
