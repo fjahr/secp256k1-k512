@@ -200,7 +200,7 @@ endif
 if USE_EXAMPLES
 noinst_PROGRAMS += ecdsa_example
 ecdsa_example_SOURCES = examples/ecdsa.c
-ecdsa_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC
+ecdsa_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC $(SECP_CURVE_CPPFLAGS)
 ecdsa_example_LDADD = libsecp256k1.la
 ecdsa_example_LDFLAGS = -static
 if BUILD_WINDOWS
@@ -210,7 +210,7 @@ TESTS += ecdsa_example
 if ENABLE_MODULE_ECDH
 noinst_PROGRAMS += ecdh_example
 ecdh_example_SOURCES = examples/ecdh.c
-ecdh_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC
+ecdh_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC $(SECP_CURVE_CPPFLAGS)
 ecdh_example_LDADD = libsecp256k1.la
 ecdh_example_LDFLAGS = -static
 if BUILD_WINDOWS
@@ -221,7 +221,7 @@ endif
 if ENABLE_MODULE_SCHNORRSIG
 noinst_PROGRAMS += schnorr_example
 schnorr_example_SOURCES = examples/schnorr.c
-schnorr_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC
+schnorr_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC $(SECP_CURVE_CPPFLAGS)
 schnorr_example_LDADD = libsecp256k1.la
 schnorr_example_LDFLAGS = -static
 if BUILD_WINDOWS
@@ -232,7 +232,7 @@ endif
 if ENABLE_MODULE_ELLSWIFT
 noinst_PROGRAMS += ellswift_example
 ellswift_example_SOURCES = examples/ellswift.c
-ellswift_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC
+ellswift_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC $(SECP_CURVE_CPPFLAGS)
 ellswift_example_LDADD = libsecp256k1.la
 ellswift_example_LDFLAGS = -static
 if BUILD_WINDOWS
@@ -243,7 +243,7 @@ endif
 if ENABLE_MODULE_MUSIG
 noinst_PROGRAMS += musig_example
 musig_example_SOURCES = examples/musig.c
-musig_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC
+musig_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC $(SECP_CURVE_CPPFLAGS)
 musig_example_LDADD = libsecp256k1.la
 musig_example_LDFLAGS = -static
 if BUILD_WINDOWS
@@ -254,7 +254,7 @@ endif
 if ENABLE_MODULE_SILENTPAYMENTS
 noinst_PROGRAMS += silentpayments_example
 silentpayments_example_SOURCES = examples/silentpayments.c
-silentpayments_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC
+silentpayments_example_CPPFLAGS = -I$(top_srcdir)/include -DSECP256K1_STATIC $(SECP_CURVE_CPPFLAGS)
 silentpayments_example_LDADD = libsecp256k1.la
 silentpayments_example_LDFLAGS = -static
 if BUILD_WINDOWS

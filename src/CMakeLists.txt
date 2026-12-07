@@ -7,6 +7,12 @@ target_link_libraries(secp256k1
     $<BUILD_INTERFACE:secp256k1_modules>
 )
 
+if(NOT SECP256K1_CURVE_BITS EQUAL 256)
+  # The examples in this tree are compiled for the curve of the library. A
+  # program that uses an installed library defines the macro itself.
+  target_compile_definitions(secp256k1 INTERFACE $<BUILD_INTERFACE:SECP256K1_CURVE_BITS=${SECP256K1_CURVE_BITS}>)
+endif()
+
 set_property(TARGET secp256k1 PROPERTY PUBLIC_HEADER
   ${PROJECT_SOURCE_DIR}/include/secp256k1.h
   ${PROJECT_SOURCE_DIR}/include/secp256k1_preallocated.h

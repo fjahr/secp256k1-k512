@@ -373,6 +373,13 @@ case $set_curve_bits in
   ;;
 esac
 
+# The examples have to be compiled for the curve of the library. The flag is
+# empty for secp256k1, which is the default of the header.
+SECP_CURVE_CPPFLAGS=
+if test x"$set_curve_bits" = x"512"; then
+  SECP_CURVE_CPPFLAGS="-DSECP256K1_CURVE_BITS=512"
+fi
+
 error_window_size=['window size for ecmult precomputation not an integer in range [2..24]']
 case $set_ecmult_window in
 ''|*[[!0-9]]*)
@@ -492,6 +499,7 @@ fi
 AC_CONFIG_FILES([Makefile libsecp256k1.pc])
 AC_SUBST(SECP_CFLAGS)
 AC_SUBST(SECP_CONFIG_DEFINES)
+AC_SUBST(SECP_CURVE_CPPFLAGS)
 AM_CONDITIONAL([ENABLE_COVERAGE], [test x"$enable_coverage" = x"yes"])
 AM_CONDITIONAL([CURVE_BITS_512], [test x"$set_curve_bits" = x"512"])
 AM_CONDITIONAL([USE_TESTS], [test x"$enable_tests" != x"no"])
