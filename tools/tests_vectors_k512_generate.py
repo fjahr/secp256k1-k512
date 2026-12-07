@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+# Distributed under the MIT software license, see the accompanying
+# file COPYING or https://www.opensource.org/licenses/mit-license.php.
+"""Generate the constants that the unit tests use for the 512-bit curve.
+
+They take the place of the secp256k1 constants in src/tests.c. All values are
+computed with Python integers and hashlib, so they do not depend on the C
+code in any way. The output is deterministic.
+
+Usage: tests_vectors_k512_generate.py > src/tests_vectors_k512.h
+"""
+
+import hashlib
+import hmac
+import textwrap
+
+from tests_arith_generate import CURVES, Rng, pt_add, pt_mul
+
+CURVE = CURVES[512]
+P, N, LAM, BETA, G = (CURVE[k] for k in ("p", "n", "lambda", "beta", "g"))
+NBYTES = 64
+B = 7
+
+assert P % 4 == 3 and P % 3 == 1
+
+
+def b64(v):
+    return v.to_bytes(NBYTES, "big")
+
+
+def neg(pt):
+    return pt[0], -pt[1] % P
+
+
+def lift_x(x):
+    """The point with the given x and an even y, or None."""
+    rhs = (x**3 + B) % P
+    y = pow(rhs, (P + 1) // 4, P)
+    if y * y % P != rhs:
+        return None
+    return (x, y) if y % 2 == 0 else (x, P - y)
+
+
+def cube_roots(a):
+    """All cube roots of a."""
+    a %= P
+    if pow(a, (P - 1) // 3, P) != 1:
+        return []
+    # P - 1 = 3^s * t, where 3 does not divide t. With e = 1/3 mod t the cube of a^e
+    # is a times an element of the subgroup of order 3^s. That subgroup is small
+    # enough to try all of its elements as the correction.
+    s, t = 0, P - 1
+    while t % 3 == 0:
+        s, t = s + 1, t // 3
+    g = next(pow(c, t, P) for c in range(2, 100) if pow(c, (P - 1) // 3, P) != 1)
+    r0 = pow(a, pow(3, -1, t), P)
+    r = next(r0 * pow(g, j, P) % P for j in range(3**s) if pow(r0 * pow(g, j, P), 3, P) == a)
+    return sorted([r, r * BETA % P, r * BETA * BETA % P])
+
+
+def mul(k, pt):
+    return pt_mul(P, k % N, pt)
+
+
+def compressed(pt):
+    return bytes([2 + (pt[1] & 1)]) + b64(pt[0])
+
+
+def uncompressed(pt):
+    return b"\x04" + b64(pt[0]) + b64(pt[1])
+
+
+class FixedBase:
+    """x*G with a table of j * 16^i * G, to make the hashes below cheap."""
+
+    def __init__(self):
+        self.table = []
+        base = G
+        for _ in range(4 * NBYTES // 2):
+            row = [None]
+            for _ in range(15):
+                row.append(pt_add(P, row[-1], base))
+            self.table.append(row)
+            base = pt_add(P, row[15], base)
+
+    def __call__(self, k):
+        acc = None
+        i = 0
+        while k:
+            acc = pt_add(P, acc, self.table[i][k & 15])
+            k >>= 4
+            i += 1
+        return acc
+
+
+MUL_G = FixedBase()
+
+
+def accumulate(h, pt):
+    """Mirror of test_ecmult_accumulate in src/tests.c."""
+    h.update(b"\x00" if pt is None else uncompressed(pt))
+
+
+def ecmult_hash_sha(prefix, iters):
+    """Mirror of test_ecmult_constants_sha, with SHA-512 deriving the scalars."""
+    h = hashlib.sha256()
+    for k in (0, 1, N - 1):
+        accumulate(h, MUL_G(k))
+    for i in range(iters):
+        key = hashlib.sha512(prefix.to_bytes(4, "little") + i.to_bytes(2, "little")).digest()
+        accumulate(h, MUL_G(int.from_bytes(key, "big") % N))
+    return h.digest()
+
+
+def ecmult_hash_2bit():
+    """Mirror of test_ecmult_constants_2bit."""
+    h = hashlib.sha256()
+    for i in range(37):
+        accumulate(h, MUL_G(i))
+        accumulate(h, MUL_G(-i % N))
+    pts = [MUL_G(j) for j in range(1, 256, 2)]
+    for _ in range(8 * NBYTES):
+        for pt in pts:
+            accumulate(h, pt)
+        pts = [pt_add(P, pt, pt) for pt in pts]
+    return h.digest()
+
+
+def rfc6979_nonce(key, msg, counter):
+    """Mirror of nonce_function_rfc6979 without extra data, with HMAC-SHA-512."""
+    def mac(k, data):
+        return hmac.new(k, data, "sha512").digest()
+    seed = key + msg
+    v, k = b"\x01" * NBYTES, b"\x00" * NBYTES
+    k = mac(k, v + b"\x00" + seed)
+    v = mac(k, v)
+    k = mac(k, v + b"\x01" + seed)
+    v = mac(k, v)
+    for i in range(counter + 1):
+        if i > 0:
+            k = mac(k, v + b"\x00")
+            v = mac(k, v)
+        v = mac(k, v)
+    return v
+
+
+def ecdsa_sign(seckey, msg):
+    """Mirror of secp256k1_ecdsa_sign with the default nonce function."""
+    d = int.from_bytes(seckey, "big")
+    m = int.from_bytes(msg, "big") % N
+    assert 0 < d < N
+    counter = 0
+    while True:
+        k = int.from_bytes(rfc6979_nonce(seckey, b64(m), counter), "big")
+        counter += 1
+        if not 0 < k < N:
+            continue
+        r = MUL_G(k)[0] % N
+        s = pow(k, -1, N) * (m + r * d) % N
+        if r == 0 or s == 0:
+            continue
+        return b64(r) + b64(min(s, N - s))
+
+
+# Output helpers.
+
+def words(v):
+    w = ["0x%08xUL" % ((v >> (32 * i)) & 0xFFFFFFFF) for i in range(15, -1, -1)]
+    return [", ".join(w[i:i + 4]) for i in (0, 4, 8, 12)]
+
+
+def const(macro, *values):
+    rows = [row for v in values for row in words(v)]
+    return [macro + "("] + ["    " + row + ("," if i + 1 < len(rows) else "") for i, row in enumerate(rows)] + [")"]
+
+
+def fe(v):
+    return const("SECP256K1_FE_CONST16", v)
+
+
+def scalar(v):
+    return const("SECP256K1_SCALAR_CONST16", v)
+
+
+def ge(pt):
+    return const("SECP256K1_GE_CONST16", pt[0], pt[1])
+
+
+def gej(pt):
+    return const("SECP256K1_GEJ_CONST16", pt[0], pt[1])
+
+
+def byte_rows(data, indent="    "):
+    rows = [", ".join("0x%02x" % c for c in data[i:i + 16]) for i in range(0, len(data), 16)]
+    return [indent + row + ("," if i + 1 < len(rows) else "") for i, row in enumerate(rows)]
+
+
+def byte_array(data):
+    return ["{"] + byte_rows(data) + ["}"]
+
+
+def byte_table(entries):
+    out = ["{"]
+    for i, data in enumerate(entries):
+        out += ["    {"] + byte_rows(data, "        ") + ["    }" + ("," if i + 1 < len(entries) else "")]
+    return out + ["}"]
+
+
+def define(name, lines, comment=None):
+    print()
+    if comment:
+        print("/* " + "\n * ".join(textwrap.wrap(comment, 76)) + " */")
+    print("#define SECP256K1_TESTS_K512_" + name + " " + " \\\n".join(lines))
+
+
+def main():
+    rng = Rng("secp256k1/tests/512")
+
+    def rand_scalar():
+        return 1 + rng.below(N - 1)
+
+    def rand_point():
+        return mul(rand_scalar(), G)
+
+    def on_curve(pt):
+        return (pt[1] * pt[1] - pt[0]**3 - B) % P == 0
+
+    assert on_curve(G) and mul(N, G) is None and MUL_G(LAM) == (BETA * G[0] % P, G[1])
+
+    print("/* Generated by tools/tests_vectors_k512_generate.py. Do not edit. */")
+    print("#ifndef SECP256K1_TESTS_VECTORS_K512_H")
+    print("#define SECP256K1_TESTS_VECTORS_K512_H")
+
+    # Scalar and field tests.
+    define("ORDER_MINUS_1", scalar(N - 1), "The group order n and its neighbors, without reduction.")
+    define("ORDER", const("SECP256K1_SCALAR_CONST16", N))
+    define("ORDER_PLUS_1", scalar(N + 1))
+    define("SCALAR_MAX", scalar(2**512 - 1), "2^512 - 1")
+    define("FIELD_PRIME_MINUS_1", fe(P - 1), "p - 1")
+    pattern = bytes(0x11 * r + c for r in range(NBYTES // 8) for c in range(8))
+    define("CONVERT_BYTES", byte_array(pattern), "A byte pattern and the same value as field element.")
+    define("CONVERT_FE", fe(int.from_bytes(pattern, "big")))
+    define("CONVERT_FE_STORAGE", const("SECP256K1_FE_STORAGE_CONST16", int.from_bytes(pattern, "big")))
+    define("FIELD_PRIME_BYTES", byte_array(b64(P)), "p, p + 1, 1, 2^512 - 1 and (2^512 - 1) mod p")
+    define("FIELD_PRIME_PLUS_1_BYTES", byte_array(b64(P + 1)))
+    define("ONE_BYTES", byte_array(b64(1)))
+    define("ALL_ONES_BYTES", byte_array(b64(2**512 - 1)))
+    define("ALL_ONES_REDUCED_BYTES", byte_array(b64((2**512 - 1) % P)))
+    define("ALL_ONES_REDUCED_FE", fe((2**512 - 1) % P))
+
+    # Group tests.
+    pt = rand_point()
+    q = neg((BETA * pt[0] % P, pt[1]))
+    assert q == mul(-LAM, pt) and q[0] != pt[0] and (q[1] + pt[1]) % P == 0
+    define("BAD_PAIR_P", gej(pt), "A random point P, Q = -lambda*P and P + Q. P and Q have opposite y and different x.")
+    define("BAD_PAIR_Q", gej(q))
+    define("BAD_PAIR_SUM", gej(pt_add(P, pt, q)))
+
+    # Ecmult tests.
+    a, xn, gn = rand_point(), rand_scalar(), rand_scalar()
+    define("CHAIN_A", gej(a), "A random point A, random scalars xn and gn, and the value of X in run_ecmult_chain "
+           "after 20000 rounds of X = xn*X + gn*G, xn *= 0x1337, gn *= 0x7113.")
+    define("CHAIN_XN", scalar(xn))
+    define("CHAIN_GN", scalar(gn))
+    ae, ge_ = 1, 0
+    for _ in range(20000):
+        ae, ge_ = ae * xn % N, (ge_ * xn + gn) % N
+        xn, gn = xn * 0x1337 % N, gn * 0x7113 % N
+    define("CHAIN_RESULT", gej(pt_add(P, mul(ae, a), mul(ge_, G))))
+    define("TWO_POW_2_POW_500", fe(pow(2, 2**500, P)), "2^(2^500) mod p")
+    a, xn = rand_point(), rand_scalar()
+    define("CONST_MULT_A", ge(a), "A random point A, a random scalar xn and xn*A.")
+    define("CONST_MULT_XN", scalar(xn))
+    define("CONST_MULT_B", ge(mul(xn, a)))
+    s = rand_scalar()
+    define("CONST_CHAIN_SCALAR", scalar(s), "A random scalar s and s^100 * G.")
+    define("CONST_CHAIN_POINT", gej(mul(pow(s, 100, N), G)))
+    define("ECMULT_HASH_1024", byte_array(ecmult_hash_sha(4808378, 1024)),
+           "The hashes that the ecmult constants tests expect. The scalars come from SHA-512 in place of SHA-256.")
+    define("ECMULT_HASH_2048", byte_array(ecmult_hash_sha(1607366309, 2048)))
+    define("ECMULT_HASH_2BIT", byte_array(ecmult_hash_2bit()))
+
+    # Public key parsing. The entries follow the order of the secp256k1 tables.
+    def xy(pt):
+        return b64(pt[0]) + b64(pt[1])
+
+    while True:
+        x = rng.bits(8 * NBYTES - 16) << 8
+        pt = lift_x(x)
+        if pt and any(y >> (8 * NBYTES - 8) == 0 and y & 0xFF == 0 for y in (pt[1], P - pt[1])):
+            if not (pt[1] >> (8 * NBYTES - 8) == 0 and pt[1] & 0xFF == 0):
+                pt = neg(pt)
+            break
+    valid = [("leading and trailing zeros in x and y", pt)]
+    # 8 is not a square in this field, so no point has a third root of unity as x.
+    assert lift_x(BETA) is None and lift_x(2 * BETA % P) is not None
+    valid.append(("x equal to twice a third root of unity", lift_x(2 * BETA % P)))
+    x = P - 1
+    while lift_x(x) is None:
+        x -= 1
+    valid += [("largest x, %d below p (1/2)" % (P - x), lift_x(x)), ("largest x (2/2)", neg(lift_x(x)))]
+    x = 0
+    while lift_x(x) is None:
+        x += 1
+    valid += [("smallest x, which is %d (1/2)" % x, lift_x(x)), ("smallest x (2/2)", neg(lift_x(x)))]
+    y = P - 1
+    while not cube_roots(y * y - B):
+        y -= 1
+    valid += [("largest y, %d below p (%d/3)" % (P - y, i + 1), (x, y)) for i, x in enumerate(cube_roots(y * y - B))]
+    y = 1
+    while not cube_roots(y * y - B):
+        y += 1
+    valid += [("smallest y, which is %d (%d/3)" % (y, i + 1), (x, y)) for i, x in enumerate(cube_roots(y * y - B))]
+    assert len(valid) == 12 and all(on_curve(pt) for _, pt in valid)
+
+    # y = p + k is the smallest overflowing y for which k is the y of three points.
+    k = 1
+    while not cube_roots(k * k - B):
+        k += 1
+    xvalid = [("valid if the y overflow is ignored, y = p + %d (%d/3)" % (k, i + 1), b64(x) + b64(P + k))
+              for i, x in enumerate(cube_roots(k * k - B))]
+    pt = rand_point()
+    y8 = pow(pt[0]**3 + 8, (P + 1) // 4, P)
+    assert (y8 * y8 - pt[0]**3 - 8) % P in (0, P - 2 * (pt[0]**3 + 8) % P)
+    xvalid.append(("x on the curve, y is the result of the sqrt ladder for x^3 + 8", b64(pt[0]) + b64(y8)))
+    assert len(xvalid) == 4 and all(lift_x(int.from_bytes(e[:NBYTES], "big")) for _, e in xvalid)
+
+    invalid = []
+    x = -2 * BETA % P
+    assert pow(x, 3, P) == P - 8 and lift_x(x) is None
+    invalid.append(("x is a third root of -8, y is -(x^3 + 7) = 1, on the curve y^2 = x^3 + 9", b64(x) + b64(1)))
+    # x = p + k is the smallest overflowing x for which k is the x of a point.
+    k = 0
+    while lift_x(k) is None:
+        k += 1
+    pt = lift_x(k)
+    invalid += [("valid if the x overflow is ignored, x = p + %d (1/2)" % k, b64(P + k) + b64(pt[1])),
+                ("valid if the x overflow is ignored (2/2)", b64(P + k) + b64(P - pt[1]))]
+    # The largest x that is not on the curve, and zero. The y values are roots of -(x^3 + 7).
+    x = P - 1
+    while lift_x(x) is not None:
+        x -= 1
+    for x, label in ((x, "x is %d below p" % (P - x)), (0, "x is zero")):
+        y = pow(-(x**3 + B) % P, (P + 1) // 4, P)
+        assert (y * y + x**3 + B) % P == 0
+        invalid += [(label + ", not on the curve, y^2 = -(x^3 + 7) (1/2)", b64(x) + b64(y)),
+                    (label + " (2/2)", b64(x) + b64(P - y))]
+    assert len(invalid) == 7 and all(int.from_bytes(e[:NBYTES], "big") >= P or
+                                     lift_x(int.from_bytes(e[:NBYTES], "big")) is None for _, e in invalid)
+
+    print()
+    print("/* Points for run_ec_pubkey_parse_test, as x and y.")
+    print(" * Valid points:")
+    for i, (label, _) in enumerate(valid):
+        print(" *  %2d: %s" % (i, label))
+    print(" * Points with a valid x only:")
+    for i, (label, _) in enumerate(xvalid):
+        print(" *  %2d: %s" % (i, label))
+    print(" * Points with an invalid x:")
+    for i, (label, _) in enumerate(invalid):
+        print(" *  %2d: %s" % (i, label))
+    print(" */")
+    print("#define SECP256K1_TESTS_K512_PARSE_VALID " + " \\\n".join(byte_table([xy(pt) for _, pt in valid])))
+    define("PARSE_XVALID", byte_table([e for _, e in xvalid]))
+    define("PARSE_INVALID", byte_table([e for _, e in invalid]))
+    define("G_UNCOMPRESSED", byte_array(uncompressed(G) + b"\x00"),
+           "The generator, uncompressed and compressed, each followed by one byte that nothing may read.")
+    define("G_COMPRESSED", byte_array(compressed(G) + b"\x00"))
+
+    # Public key comparison and sorting.
+    x1, x2 = sorted([rand_point()[0], rand_point()[0]])
+    define("CMP_PK1", byte_array(b"\x02" + b64(x1)), "Two public keys with an even y, the first with the smaller x.")
+    define("CMP_PK2", byte_array(b"\x02" + b64(x2)))
+    tops = [t for t in range(1, 256) if lift_x(t << (8 * NBYTES - 8))][:5]
+    keys = [bytes([2, t]) for t in tops[2:]] + [bytes([3, t]) for t in tops[:2]]
+    assert keys == sorted(keys)
+    define("SORT_PKS", ["{ " + ", ".join("{ 0x%02x, 0x%02x }" % (k[0], k[1]) for k in keys) + " }"],
+           "Five public keys in sorted order. Their x is the given byte followed by zeros.")
+
+    # ECDSA verification edge cases.
+    pt = lift_x(N)
+    define("ECDSA_R0_PUBKEY", byte_array(compressed(pt if pt else G)),
+           "A public key with x = n, which is 0 mod n." if pt else
+           "The generator. There is no point with x = n on this curve.")
+    r = 2
+    while lift_x(r) is None or lift_x(r + N) is None:
+        r += 1
+    assert r + N < P
+    define("ECDSA_MSG0_R", ["%d" % r], "The smallest r > 1 for which r and r + n are both the x of a point, "
+           "and public keys with these x. A signature (r, r) for message 0 has R = Q.")
+    define("ECDSA_MSG0_PUBKEY", byte_array(compressed(lift_x(r))))
+    define("ECDSA_MSG0_PUBKEY2", byte_array(compressed(lift_x(r + N))))
+    # Verification also tries r + n as x of the point if r is below p - n. This r is the largest
+    # below that bound for which r and r + n are both the x of a point.
+    r = next(v for v in range(P - N - 1, 0, -1) if lift_x(v) and lift_x(v + N))
+    assert P - N - r < 16
+    rinv = pow(r, -1, N)
+    define("ECDSA_MSG1_R", byte_array(b64(r)), "The largest r below p - n for which r and r + n are both the x of a point, "
+           "and the keys (R - G)/r for these two points R. A signature (r, 1) for message 1 has G + r*Q = R.")
+    define("ECDSA_MSG1_PUBKEY", byte_array(compressed(mul(rinv, pt_add(P, lift_x(r), neg(G))))))
+    define("ECDSA_MSG1_PUBKEY2", byte_array(compressed(mul(rinv, pt_add(P, lift_x(r + N), neg(G))))))
+    big_r = rand_point()
+    r = big_r[0] % N
+    define("ECDSA_MSGNEG1_R", byte_array(b64(r)), "r = x(R) for a random R, and the key (R + G)/r. "
+           "A signature (r, 1) for message -1 has -G + r*Q = R.")
+    define("ECDSA_MSGNEG1_PUBKEY", byte_array(compressed(mul(pow(r, -1, N), pt_add(P, big_r, G)))))
+    r = P - N + G[0]
+    assert G[0] == 2 and 0 < r < N
+    define("ECDSA_OVERFLOW_R", byte_array(b64(r)), "r = p - n + 2, so that (r + n) mod p = 2, and the key G/r. "
+           "A signature (r, 1) for message 0 has R = G, whose x is 2.")
+    define("ECDSA_OVERFLOW_PUBKEY", byte_array(compressed(mul(pow(r, -1, N), G))))
+    while True:
+        k, d = rand_scalar(), rand_scalar()
+        m = -MUL_G(k)[0] * d % N
+        if m & 0xFF != 0xAA:
+            break
+    define("ECDSA_S0_NONCE", byte_array(b64(k)), "Nonces k and n - k, a key d and the message -x(k*G)*d, for which s is zero.")
+    define("ECDSA_S0_NONCE2", byte_array(b64(N - k)))
+    define("ECDSA_S0_KEY", byte_array(b64(d)))
+    define("ECDSA_S0_MSG", byte_array(b64(m)))
+
+    # ECDSA known answers.
+    cases = [(b64(rand_scalar()), b64(rng.bits(512))) for _ in range(4)]
+    cases += [(b64(1), b64(rng.bits(512))), (b64(N - 1), b64(rng.bits(512))),
+              (b64(rand_scalar()), b64(0)), (b64(rand_scalar()), b64(N)), (b64(rand_scalar()), b64(2**512 - 1))]
+    print()
+    print("/* ECDSA signatures with the default nonce function, which is RFC 6979 with HMAC-SHA-512.")
+    print(" * The last three messages are 0, n and 2^512 - 1. */")
+    print("static const struct {")
+    print("    unsigned char seckey[64];")
+    print("    unsigned char msg[64];")
+    print("    unsigned char pubkey[129];")
+    print("    unsigned char sig[128];")
+    print("} secp256k1_tests_k512_ecdsa_kat[] = {")
+    for seckey, msg in cases:
+        pub = uncompressed(MUL_G(int.from_bytes(seckey, "big")))
+        print("    {")
+        for field in (seckey, msg, pub, ecdsa_sign(seckey, msg)):
+            print("        {")
+            print("\n".join(byte_rows(field, "            ")))
+            print("        },")
+        print("    },")
+    print("};")
+    print()
+    print("#endif /* SECP256K1_TESTS_VECTORS_K512_H */")
+
+
+if __name__ == "__main__":
+    main()
