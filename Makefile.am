@@ -85,6 +85,7 @@ noinst_HEADERS += src/bench.h
 noinst_HEADERS += src/wycheproof/ecdsa_secp256k1_sha256_bitcoin_test.h
 noinst_HEADERS += src/tests_arith_vectors_256.h
 noinst_HEADERS += src/tests_arith_vectors_512.h
+noinst_HEADERS += src/tests_vectors_k512.h
 noinst_HEADERS += src/hsort.h
 noinst_HEADERS += src/hsort_impl.h
 noinst_HEADERS += contrib/lax_der_parsing.h
@@ -314,6 +315,7 @@ maintainer-clean-local: clean-precomp
 TESTVECTORS = src/wycheproof/ecdsa_secp256k1_sha256_bitcoin_test.h
 TESTVECTORS += src/tests_arith_vectors_256.h
 TESTVECTORS += src/tests_arith_vectors_512.h
+TESTVECTORS += src/tests_vectors_k512.h
 
 if ENABLE_MODULE_SILENTPAYMENTS
 TESTVECTORS += src/modules/silentpayments/vectors.h
@@ -342,6 +344,10 @@ src/tests_arith_vectors_256.h:
 src/tests_arith_vectors_512.h:
 	mkdir -p $(@D)
 	python3 $(top_srcdir)/tools/tests_arith_generate.py 512 > $@
+
+src/tests_vectors_k512.h:
+	mkdir -p $(@D)
+	python3 $(top_srcdir)/tools/tests_vectors_k512_generate.py > $@
 
 testvectors: $(TESTVECTORS)
 
