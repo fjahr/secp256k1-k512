@@ -361,6 +361,11 @@ static SECP256K1_INLINE void secp256k1_int_cmov(int *r, const int *a, int flag) 
 # define SECP256K1_WIDEMUL_INT128 1
 # define SECP256K1_INT128_STRUCT 1
 #endif
+#if SECP256K1_CURVE_BITS == 512 && defined(USE_EXTERNAL_ASM)
+/* The external assembly implements the field of secp256k1 on 32-bit limbs.
+ * A 512-bit build would link it without calling it. */
+# error "The 512-bit curve has no external assembly."
+#endif
 
 /* The length in bytes of a serialized field element. */
 #define SECP256K1_FE_BYTES (SECP256K1_CURVE_BITS / 8)
