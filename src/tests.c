@@ -4725,6 +4725,13 @@ static void test_point_times_order(const secp256k1_gej *point) {
  * - For a in [-2, -1, 0, 1, 2]:
  *   - For b in [-3, -1, 1, 3]:
  *     - Output (a*LAMBDA + (ORDER+b)/2) % ORDER
+ *
+ * For the 512-bit curve LAMBDA/2 is added to each of them. With the basis
+ * (a1, b1), (a2, b2) of the split, (ORDER, 0) is b2 times the first vector
+ * minus b1 times the second. Both factors are odd for secp256k1, so ORDER/2
+ * lies next to a corner of the cell around the origin, where both outputs are
+ * large. For the 512-bit curve b2 is even and the corner lies next to
+ * (ORDER+LAMBDA)/2.
  */
 static void fill_scalars_near_split_bounds(secp256k1_scalar scalars20[20]) {
     static const int a_values[] = {-2, -1, 0, 1, 2};
@@ -4744,6 +4751,10 @@ static void fill_scalars_near_split_bounds(secp256k1_scalar scalars20[20]) {
             }
             secp256k1_scalar_half(&b, &b);
             secp256k1_scalar_add(&scalars20[i * ARRAY_SIZE(b_values) + j], &a, &b);
+#if SECP256K1_CURVE_BITS == 512
+            secp256k1_scalar_half(&b, &secp256k1_const_lambda);
+            secp256k1_scalar_add(&scalars20[i * ARRAY_SIZE(b_values) + j], &scalars20[i * ARRAY_SIZE(b_values) + j], &b);
+#endif
         }
     }
 }
@@ -6110,6 +6121,25 @@ static void run_endomorphism_tests(void) {
     for (i = 0; i < ARRAY_SIZE(scalars_near_split_bounds); ++i) {
         test_scalar_split(&scalars_near_split_bounds[i]);
     }
+#if SECP256K1_CURVE_BITS == 512
+    {
+        /* Each output has its top bit set for one of these scalars at least. */
+        int top1 = 0, top2 = 0;
+        for (i = 0; i < ARRAY_SIZE(scalars_near_split_bounds); ++i) {
+            secp256k1_scalar s1, slam;
+            secp256k1_scalar_split_lambda(&s1, &slam, &scalars_near_split_bounds[i]);
+            if (secp256k1_scalar_is_high(&s1)) {
+                secp256k1_scalar_negate(&s1, &s1);
+            }
+            if (secp256k1_scalar_is_high(&slam)) {
+                secp256k1_scalar_negate(&slam, &slam);
+            }
+            top1 |= secp256k1_scalar_get_bits_var(&s1, SECP256K1_CURVE_BITS / 2 - 1, 1);
+            top2 |= secp256k1_scalar_get_bits_var(&slam, SECP256K1_CURVE_BITS / 2 - 1, 1);
+        }
+        CHECK(top1 && top2);
+    }
+#endif
 }
 
 static void ec_pubkey_parse_pointtest(const unsigned char *input, int xvalid, int yvalid) {
