@@ -921,18 +921,30 @@ static void test_schnorrsig_sign_verify_internal(void) {
         /* Flip a few bits in the signature and in the message and check that
          * verify and verify_batch (TODO) fail */
         size_t sig_idx = testrand_int(N_SIGS);
+#if SECP256K1_CURVE_BITS == 256
         size_t byte_idx = testrand_bits(5);
+#else
+        size_t byte_idx = testrand_int(SECP256K1_FE_BYTES);
+#endif
         unsigned char xorbyte = testrand_int(254)+1;
         sig[sig_idx][byte_idx] ^= xorbyte;
         CHECK(!secp256k1_schnorrsig_verify(CTX, sig[sig_idx], msg[sig_idx], sizeof(msg[sig_idx]), &pk));
         sig[sig_idx][byte_idx] ^= xorbyte;
 
+#if SECP256K1_CURVE_BITS == 256
         byte_idx = testrand_bits(5);
+#else
+        byte_idx = testrand_int(SECP256K1_SCALAR_BYTES);
+#endif
         sig[sig_idx][SECP256K1_FE_BYTES+byte_idx] ^= xorbyte;
         CHECK(!secp256k1_schnorrsig_verify(CTX, sig[sig_idx], msg[sig_idx], sizeof(msg[sig_idx]), &pk));
         sig[sig_idx][SECP256K1_FE_BYTES+byte_idx] ^= xorbyte;
 
+#if SECP256K1_CURVE_BITS == 256
         byte_idx = testrand_bits(5);
+#else
+        byte_idx = testrand_int(sizeof(msg[sig_idx]));
+#endif
         msg[sig_idx][byte_idx] ^= xorbyte;
         CHECK(!secp256k1_schnorrsig_verify(CTX, sig[sig_idx], msg[sig_idx], sizeof(msg[sig_idx]), &pk));
         msg[sig_idx][byte_idx] ^= xorbyte;

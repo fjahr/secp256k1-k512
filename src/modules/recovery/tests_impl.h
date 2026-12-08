@@ -144,7 +144,11 @@ static void test_ecdsa_recovery_end_to_end_internal(void) {
     CHECK(memcmp(&pubkey, &recpubkey, sizeof(pubkey)) == 0);
     /* Serialize/destroy/parse signature and verify again. */
     CHECK(secp256k1_ecdsa_recoverable_signature_serialize_compact(CTX, sig, &recid, &rsignature[4]) == 1);
+#if SECP256K1_CURVE_BITS == 256
     sig[testrand_bits(6)] += 1 + testrand_int(255);
+#else
+    sig[testrand_int(2 * SECP256K1_SCALAR_BYTES)] += 1 + testrand_int(255);
+#endif
     CHECK(secp256k1_ecdsa_recoverable_signature_parse_compact(CTX, &rsignature[4], sig, recid) == 1);
     CHECK(secp256k1_ecdsa_recoverable_signature_convert(CTX, &signature[4], &rsignature[4]) == 1);
     CHECK(secp256k1_ecdsa_verify(CTX, &signature[4], message, &pubkey) == 0);
